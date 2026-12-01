@@ -215,7 +215,7 @@ impl AddPdfApp {
                 .layout(PreferencesLayout::Cards)
                 // Production applies each row as it changes, and Escape closes the window with the typing kept.
                 .escape_keeps_typing()
-                .remember(SaveKey::new("add-pdf.preferences"))
+                .remember(SaveKey::new("add_pdf.preferences"))
                 .show(ui, &mut prefs)
         };
         if let Some(request) = output.pick_color {

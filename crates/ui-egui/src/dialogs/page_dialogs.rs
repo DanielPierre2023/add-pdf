@@ -111,7 +111,7 @@ impl SplitFacts {
             .ok_label(tl!("Split").into())
             .ok_enabled(files.is_none_or(|f| f > 1))
             .footer_note(note)
-            .remember(SaveKey::new("add-pdf.page_split"))
+            .remember(SaveKey::new("add_pdf.page_split"))
             .values(Bind::bound(fields))
     }
 }
@@ -215,7 +215,7 @@ fn rotate_dialog<'b>(fields: &'b mut DialogFields, count: usize, current: usize)
     ParamDialog::new(ROTATE, tl!("Rotate Pages"), params)
         .caption_column(true)
         .ok_enabled(valid)
-        .remember(SaveKey::new("add-pdf.page_rotate"))
+        .remember(SaveKey::new("add_pdf.page_rotate"))
         .values(Bind::bound(fields))
 }
 
@@ -267,7 +267,7 @@ fn number_dialog<'b>(fields: &'b mut DialogFields, count: usize) -> ParamDialog<
     ParamDialog::new(NUMBER, tl!("Number pages"), params)
         .ok_enabled(from <= to)
         .footer_note(fmt(tl!("Labels: {preview}. Later pages keep their labels."), &[("preview", &preview)]))
-        .remember(SaveKey::new("add-pdf.page_number"))
+        .remember(SaveKey::new("add_pdf.page_number"))
         .values(Bind::bound(fields))
 }
 
