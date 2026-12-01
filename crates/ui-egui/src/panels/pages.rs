@@ -1,5 +1,5 @@
 use super::right::PanelResult;
-use super::{Nav, PdfCraftApp};
+use super::{AddPdfApp, Nav};
 use craft::behavior::GesturePhase;
 use craft::keymap::CommandRef;
 use craft::pages::ui::{PageThumbnails, ThumbnailEvent, moved_page};
@@ -10,7 +10,7 @@ use craft::ui::style::DataColor;
 
 /// The Pages panel's tools menu rows: insert a blank page or pages from a file, rotate, extract and delete. Each
 /// runs its command on the selected pages (the current page when none is), so it does what Pages ▸ … does.
-pub(super) fn tools_menu(_app: &PdfCraftApp) -> Vec<PanelRow> {
+pub(super) fn tools_menu(_app: &AddPdfApp) -> Vec<PanelRow> {
     // The commands are enabled by the catalog's own gate (`doc.allows_assembly()`, no dialog).
     ["page.insert_blank", "page.insert", "page.rotate_ccw", "page.rotate", "page.extract", "page.delete"]
         .into_iter()
@@ -21,7 +21,7 @@ pub(super) fn tools_menu(_app: &PdfCraftApp) -> Vec<PanelRow> {
 /// The page thumbnails. A click goes to the page; ⌘/Ctrl-click and ⇧-click pick several pages (the selection page
 /// commands and Print act on) without moving the document. The context menu offers Extract, Cut, Copy and Paste on
 /// the picked pages; dragging moves them to the gap they are dropped on.
-pub(super) fn body(app: &mut PdfCraftApp, ui: &mut egui::Ui) -> PanelResult {
+pub(super) fn body(app: &mut AddPdfApp, ui: &mut egui::Ui) -> PanelResult {
     let mut result = PanelResult::default();
     let Some((index, id)) = app.active_ids() else { return result };
     let modal = app.modal_open() || app.palette_open;
@@ -80,7 +80,7 @@ pub(super) fn body(app: &mut PdfCraftApp, ui: &mut egui::Ui) -> PanelResult {
                 let to = mv.to;
                 view.select_pages(&(to..to + pages.len()).collect::<Vec<_>>());
                 view.view.current = moved_page(mv, current, count);
-                result.edit = Some(pdfcraft_engine::Edit::MovePages { pages, to });
+                result.edit = Some(add_pdf_engine::Edit::MovePages { pages, to });
             }
             ThumbnailEvent::Delete(_) => {
                 // The menu bar owns keys while its menu is open, even over the thumbnails.
@@ -139,7 +139,7 @@ pub(super) fn body(app: &mut PdfCraftApp, ui: &mut egui::Ui) -> PanelResult {
 /// Queue deleting the selection (or the current page) of a document of `n` pages, unless that
 /// would leave no page. The selection goes; the current page stays on the page it showed, or on
 /// the page that follows the deleted ones. The edit is returned for the caller to queue.
-fn delete_pages(view: &mut crate::DocView, n: usize) -> Option<pdfcraft_engine::Edit> {
+fn delete_pages(view: &mut crate::DocView, n: usize) -> Option<add_pdf_engine::Edit> {
     let mut pages = view.target_pages();
     pages.sort_unstable();
     pages.dedup();
@@ -152,5 +152,5 @@ fn delete_pages(view: &mut crate::DocView, n: usize) -> Option<pdfcraft_engine::
     let before = pages.iter().filter(|p| **p < current).count();
     view.view.current = current.saturating_sub(before).min(n.saturating_sub(pages.len() + 1));
     view.clear_page_selection(None);
-    Some(pdfcraft_engine::Edit::DeletePages { pages })
+    Some(add_pdf_engine::Edit::DeletePages { pages })
 }

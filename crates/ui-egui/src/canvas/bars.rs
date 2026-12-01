@@ -14,7 +14,7 @@ pub(super) fn in_size_hint_zone(area: Rect, p: Pos2) -> bool {
 /// The current page's size, floating at the bottom-left of the document area while the pointer is
 /// in that quadrant, as Acrobat does. Same formatter and unit as Document Properties. The pointer
 /// counts only when it is over the body in the body's own layer, so a dialog or popup above hides the hint.
-pub(super) fn page_size_hint(ui: &mut egui::Ui, body: &PageBody<'_>, page: &pdfcraft_render::PageInfo, units: crate::units::Unit) {
+pub(super) fn page_size_hint(ui: &mut egui::Ui, body: &PageBody<'_>, page: &add_pdf_render::PageInfo, units: crate::units::Unit) {
     let probe = ui.interact(body.rect, ui.scope_id().with("page-size-hint-zone"), egui::Sense::hover());
     let inside = probe.hover_pos().is_some_and(|p| in_size_hint_zone(body.rect, p));
     if !inside {
@@ -69,7 +69,7 @@ fn bar(_tone: Tone, icon: &'static str, text: String) -> Bar<'static> {
 #[allow(clippy::cognitive_complexity)]
 pub(super) fn notices(
     view: &mut DocView,
-    doc: &pdfcraft_engine::Document,
+    doc: &add_pdf_engine::Document,
     secured: bool,
     repaired: bool,
     lock_offer: bool,
@@ -168,21 +168,21 @@ pub(super) fn notices(
             text.push('.');
         }
         Some(("text-cursor-input", Tone::Info, text, true))
-    } else if info.xfa == Some(pdfcraft_render::Xfa::Dynamic) {
+    } else if info.xfa == Some(add_pdf_render::Xfa::Dynamic) {
         Some((
             "triangle-alert",
             Tone::Warn,
-            tl!("This is a dynamic XFA form, which PdfCraft can't display yet. What you see is the file's placeholder page.").to_string(),
+            tl!("This is a dynamic XFA form, which ADD PDF can't display yet. What you see is the file's placeholder page.").to_string(),
             false,
         ))
-    } else if info.xfa == Some(pdfcraft_render::Xfa::Static) {
+    } else if info.xfa == Some(add_pdf_render::Xfa::Static) {
         Some((
             "text-cursor-input",
             Tone::Info,
             tl!("XFA form: its fields and its XFA data are kept in step, so other viewers show what you fill in.").to_string(),
             true,
         ))
-    } else if info.fields.iter().any(|f| f.kind != pdfcraft_render::FieldKind::PushButton) {
+    } else if info.fields.iter().any(|f| f.kind != add_pdf_render::FieldKind::PushButton) {
         // Push buttons alone (LaTeX `animate` frames, navigation buttons) leave nothing to fill in.
         Some((
             "text-cursor-input",
@@ -263,13 +263,13 @@ fn cut_pages_bar(view: &mut DocView, ui: &mut egui::Ui) {
     let n = cut.len();
     let text = if n == 1 {
         crate::i18n::fmt(
-            tl!("Page {page} holds more content than PdfCraft can read: part of it isn't drawn, and only part of its text can be found or copied."),
+            tl!("Page {page} holds more content than ADD PDF can read: part of it isn't drawn, and only part of its text can be found or copied."),
             &[("page", &page)],
         )
     } else {
         crate::i18n::fmt(
             tl!(
-                "{n} pages hold more content than PdfCraft can read, page {page} first: parts of them aren't drawn, and only part of their text can be found or copied."
+                "{n} pages hold more content than ADD PDF can read, page {page} first: parts of them aren't drawn, and only part of their text can be found or copied."
             ),
             &[("n", &n.to_string()), ("page", &page)],
         )

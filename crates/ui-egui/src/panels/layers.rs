@@ -2,17 +2,17 @@
 //! menu's rows.
 // PLAN: assumed `super::right::PanelResult` (pdf-chrome-w13).
 
+use add_pdf_render::{DocInfo, LayerItem};
 use craft::behavior::{ColumnKey, ColumnWidth, DisplayOrder, IconId, ItemSource, SelectionChange};
 use craft::keymap::CommandRef;
 use craft::ui::contract::{CollectionEvent, ColumnSpec, SelectMode, ShowCollection as _};
 use craft::ui::list::{List, ListRow, RowInk, ToggleCell};
 use craft::ui::menu::PanelRow;
 use craft::ui::runtime::env::Label;
-use pdfcraft_render::{DocInfo, LayerItem};
 
 use super::empty_state;
 use super::right::PanelResult;
-use crate::PdfCraftApp;
+use crate::AddPdfApp;
 
 /// The eye column.
 const EYE: ColumnKey = ColumnKey::new("eye");
@@ -67,7 +67,7 @@ impl ItemSource<usize> for Order<'_> {
 
 /// Show the Layers panel for the active document. A layer's eye, or a click on its row, turns it on
 /// or off; a label of `/Order` heads the rows under it and does nothing.
-pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) -> PanelResult {
+pub(crate) fn show(app: &mut AddPdfApp, ui: &mut egui::Ui) -> PanelResult {
     let mut result = PanelResult::default();
     let Some((_, id)) = app.active_ids() else { return result };
     let Some(doc) = app.session.get(id) else { return result };
@@ -134,7 +134,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) -> PanelResult {
 }
 
 /// The rows of the Layers panel's menu: Reset to Initial Visibility while the document has layers.
-pub(crate) fn menu_rows(app: &PdfCraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(app: &AddPdfApp) -> Vec<PanelRow> {
     let has_layers = app.active_ids().and_then(|(_, id)| app.session.get(id)).is_some_and(|d| !d.info.layers.is_empty());
     if has_layers { vec![PanelRow::Command(CommandRef::new("layers.reset_visibility"))] } else { Vec::new() }
 }

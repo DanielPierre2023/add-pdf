@@ -1,13 +1,15 @@
-//! The ArtCraft mark and wordmarks, drawn from the SVGs in `docs/brand/` exactly as shipped (AGENTS.md §1.2: the
-//! logos are used unmodified). The pictures come from the framework's SVG source, which bounds the decode and draws
-//! nothing for bytes it cannot read.
+//! The ADD brand mark of ADD Individual Solutions Ltd: ADD PDF's app icon (`assets/app-icon/`), drawn
+//! from its SVG through the framework's SVG source, which bounds the decode and draws nothing for
+//! bytes it cannot read. It replaces the ArtCraft mark of the original PdfCraft, which is not part
+//! of ADD PDF.
 
 use craft::ui::contract::Show as _;
 use craft::ui::display::{Picture, PictureSize};
 
-const MARK: &[u8] = include_bytes!("../../../docs/brand/artcraft-mark.svg");
+/// The labelled app icon, for marks drawn at 32 points or more.
+pub(crate) const MARK: &[u8] = include_bytes!("../../../assets/app-icon/add-pdf.svg");
 
-/// The square ArtCraft mark at `size`.
+/// The square ADD mark at `size`.
 pub(crate) fn mark(ui: &mut egui::Ui, size: PictureSize) {
-    let _ = Picture::svg("ArtCraft".to_string(), MARK).extent(size).show(ui);
+    let _ = Picture::svg("ADD PDF".to_string(), MARK).extent(size).show(ui);
 }

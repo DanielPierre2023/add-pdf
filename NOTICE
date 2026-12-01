@@ -1,11 +1,20 @@
-PdfCraft
-Copyright (c) 2026 ArtCraft Team and the PdfCraft contributors.
+ADD PDF
+Copyright (c) 2026 ADD Individual Solutions Ltd (modifications).
+
+ADD PDF is a modified version of PdfCraft (https://github.com/storytold/pdfcraft).
+PdfCraft: Copyright (c) 2026 ArtCraft Team and the PdfCraft contributors.
+Changes by ADD Individual Solutions Ltd: renamed the product and its programs, folders and
+identifiers to ADD PDF; replaced the app icon with the ADD brand mark; removed the ArtCraft brand
+assets, wordmark and community links; took the interface translations (Romanian included) from
+ADD's fork of craft-i18n; replaced the build workflows.
+ADD PDF is not made or endorsed by the ArtCraft Team.
+
 Licensed under the MIT License or the Apache License, Version 2.0, at your option
 (LICENSE-MIT, LICENSE-APACHE).
 
-The ArtCraft name, wordmark and logos in docs/brand/ are trademarks of the ArtCraft Team. They are
-not open source and are not covered by the license above; their terms are in
-docs/brand/LICENSE-brand.txt.
+The ADD app icon (assets/app-icon/add-pdf.svg and its renders) draws its letters from Fraunces
+ExtraBold, Copyright 2020 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces),
+SIL Open Font License 1.1, as outlines; no font file is bundled. See assets/app-icon/LICENSE.txt.
 
 Third-party material
 
@@ -15,7 +24,7 @@ This product bundles third-party material under its own licenses, listed below. 
 list (author, source, license) is in ATTRIBUTION.md.
 
 - Lucide icons (assets/icons/*.svg, except freehand-highlighter.svg) — ISC and MIT licences (Feather-derived icons). See assets/icons/LICENSE-lucide.txt.
-  The Windows PDF file icon (assets/app-icon/pdfcraft-document.svg and .ico) adapts Lucide's
+  The Windows PDF file icon (assets/app-icon/add-pdf-document.svg and .ico) adapts Lucide's
   file-text outline and combines it with contributor-original artwork. See
   assets/app-icon/LICENSE-document.txt (ISC AND (MIT OR Apache-2.0)), packaged as
   LICENSE-document.txt beside the Windows executables.

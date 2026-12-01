@@ -2,7 +2,7 @@
 //! subscript; line and paragraph spacing; horizontal scale and character spacing. One framework
 //! `FormatText` panel serves a paragraph being edited (with the fonts already on its page and the
 //! spacing controls) and added text (the standard families, size, colour, style, alignment and
-//! character spacing). What PdfCraft can't apply yet (lists, or line and paragraph spacing and
+//! character spacing). What ADD PDF can't apply yet (lists, or line and paragraph spacing and
 //! scale for added text) is shown disabled and says so ([`unsupported`]).
 //!
 //! This module maps the panel's values from the thing being formatted ([`values`]) and its edits back
@@ -10,6 +10,8 @@
 
 use std::ops::RangeInclusive;
 
+use add_pdf_engine::text_script::Script;
+use add_pdf_engine::{AddedText, FontFamily, TextAlign};
 use craft::behavior::EditEvent;
 #[cfg(not(target_arch = "wasm32"))]
 use craft::font_manager::picker::{HostFontGroup, HostFontRow};
@@ -23,10 +25,8 @@ use craft::theme::Rgba;
 use craft::ui::contract::ShowContainer as _;
 use craft::ui::runtime::env::Label;
 use craft::ui::sections::Section;
-use pdfcraft_engine::text_script::Script;
-use pdfcraft_engine::{AddedText, FontFamily, TextAlign};
 
-use crate::PdfCraftApp;
+use crate::AddPdfApp;
 use crate::content_ui::TextDraft;
 use crate::edit_text_ui::{Extras, LineEditor, SelectionFormatting};
 
@@ -93,7 +93,7 @@ enum Recolour {
 }
 
 /// Applies the colour a picker answered to what it was asked for, as one change.
-fn recolour(ctx: &egui::Context, app: &mut PdfCraftApp, view: usize, which: Recolour, color: craft::theme::Srgba) {
+fn recolour(ctx: &egui::Context, app: &mut AddPdfApp, view: usize, which: Recolour, color: craft::theme::Srgba) {
     let rgb = [color.r, color.g, color.b].map(f64::from);
     match which {
         Recolour::Paragraph => {
@@ -111,7 +111,7 @@ fn recolour(ctx: &egui::Context, app: &mut PdfCraftApp, view: usize, which: Reco
         Recolour::Added(page, index) => {
             let current = app.views.get(view).and_then(|v| app.session.get(v.id)).and_then(|doc| {
                 match &doc.added().iter().filter(|a| a.page == page).nth(index)?.content {
-                    pdfcraft_engine::AddedContent::Text(text) => Some(text.clone()),
+                    add_pdf_engine::AddedContent::Text(text) => Some(text.clone()),
                     _ => None,
                 }
             });
@@ -119,10 +119,9 @@ fn recolour(ctx: &egui::Context, app: &mut PdfCraftApp, view: usize, which: Reco
                 style.set_color(rgb);
                 // A gray or CMYK ink the new colour no longer shows goes with it (#6440).
                 style.drop_stale_ink();
-                if app.apply_edit(
-                    ctx,
-                    pdfcraft_engine::Edit::UpdateContent { page, index, content: pdfcraft_engine::AddedContent::Text(style.clone()) },
-                ) {
+                if app
+                    .apply_edit(ctx, add_pdf_engine::Edit::UpdateContent { page, index, content: add_pdf_engine::AddedContent::Text(style.clone()) })
+                {
                     app.text_style = AddedText { text: String::new(), rect: [0.0; 4], aligns: Vec::new(), ..style };
                 }
             }
@@ -212,7 +211,7 @@ pub(crate) struct Paragraphs<'a> {
 impl Paragraphs<'_> {
     /// The paragraphs a selection touches, or `None` with nothing selected.
     fn selected(&self) -> Option<std::ops::RangeInclusive<usize>> {
-        self.selection.clone().filter(|r| !r.is_empty()).map(|r| pdfcraft_engine::paragraph_align::selected(self.text, r))
+        self.selection.clone().filter(|r| !r.is_empty()).map(|r| add_pdf_engine::paragraph_align::selected(self.text, r))
     }
 
     /// The alignment the buttons show: the first selected paragraph's, or the box's.
@@ -227,8 +226,8 @@ impl Paragraphs<'_> {
         }
         match self.selected() {
             Some(which) => {
-                let count = pdfcraft_engine::paragraph_align::count(self.text);
-                look.aligns = pdfcraft_engine::paragraph_align::set(&look.aligns, count, which, align, self.tidy.then_some(look.align));
+                let count = add_pdf_engine::paragraph_align::count(self.text);
+                look.aligns = add_pdf_engine::paragraph_align::set(&look.aligns, count, which, align, self.tidy.then_some(look.align));
             }
             None => {
                 look.align = align;
@@ -314,8 +313,8 @@ pub(crate) fn values(target: &Target, fmt: Option<&SelectionFormatting>, sources
     character.faux_italic = fmt.map_or(Some(look.italic), |f| f.italic);
     character.underline = Some(extras.is_some_and(|e| e.underline));
     character.position = Some(match &paragraphs {
-        Some(p) if pdfcraft_engine::text_script::is_in(p.text, p.selection.as_ref(), Script::Super) => BaselinePosition::Superscript,
-        Some(p) if pdfcraft_engine::text_script::is_in(p.text, p.selection.as_ref(), Script::Sub) => BaselinePosition::Subscript,
+        Some(p) if add_pdf_engine::text_script::is_in(p.text, p.selection.as_ref(), Script::Super) => BaselinePosition::Superscript,
+        Some(p) if add_pdf_engine::text_script::is_in(p.text, p.selection.as_ref(), Script::Sub) => BaselinePosition::Subscript,
         _ => BaselinePosition::Normal,
     });
     character.horizontal_scale = Some(extras.map_or(100.0, |e| e.scale as f32));
@@ -373,7 +372,7 @@ pub(crate) fn unsupported(target: &Target) -> Vec<(FormatControl, Label)> {
 /// `Load font…`, `Reload` and what the installed-font scan found. Added text lists the standard
 /// three only. The caller borrows each group's rows into a `HostFontGroup`.
 #[cfg(not(target_arch = "wasm32"))]
-fn font_groups(sources: Option<&[(String, String)]>, installed: Option<&[pdfcraft_engine::text_fonts::FontFile]>) -> Vec<Vec<HostFontRow>> {
+fn font_groups(sources: Option<&[(String, String)]>, installed: Option<&[add_pdf_engine::text_fonts::FontFile]>) -> Vec<Vec<HostFontRow>> {
     let mut groups = Vec::new();
     if let Some(sources) = sources {
         let mut page = vec![HostFontRow::action(FontPick::KeepSource.key(), tl!("Keep source fonts").to_string())];
@@ -400,7 +399,7 @@ fn font_groups(sources: Option<&[(String, String)]>, installed: Option<&[pdfcraf
 
 /// The face's style as the picker's style rows name it: the face without its family's name.
 #[cfg(not(target_arch = "wasm32"))]
-fn face_style(font: &pdfcraft_engine::text_fonts::FontFile) -> &str {
+fn face_style(font: &add_pdf_engine::text_fonts::FontFile) -> &str {
     font.face.strip_prefix(font.family.as_str()).map(str::trim).filter(|s| !s.is_empty()).unwrap_or(&font.face)
 }
 
@@ -408,10 +407,10 @@ fn face_style(font: &pdfcraft_engine::text_fonts::FontFile) -> &str {
 /// the family's plain face, else its first.
 #[cfg(not(target_arch = "wasm32"))]
 fn pick_installed<'a>(
-    files: &'a [pdfcraft_engine::text_fonts::FontFile],
+    files: &'a [add_pdf_engine::text_fonts::FontFile],
     family: &str,
     style: Option<&str>,
-) -> Option<&'a pdfcraft_engine::text_fonts::FontFile> {
+) -> Option<&'a add_pdf_engine::text_fonts::FontFile> {
     let of_family = || files.iter().filter(|f| f.family == family);
     let wanted = style.and_then(|style| of_family().find(|f| face_style(f) == style || f.face == style));
     wanted.or_else(|| of_family().find(|f| f.face == f.family || face_style(f) == "Regular")).or_else(|| of_family().next())
@@ -421,7 +420,7 @@ fn pick_installed<'a>(
 /// colour picker, whose answer is applied to the same target when it comes. `fmt` and `sources` are
 /// the open paragraph's ([`values`]).
 pub(crate) fn panel(
-    app: &mut PdfCraftApp,
+    app: &mut AddPdfApp,
     ui: &mut egui::Ui,
     view: usize,
     target: Target,
@@ -538,7 +537,7 @@ fn step(look: &mut AddedText, extras: Option<&mut Extras>, paragraphs: Option<&P
             }
             CharacterChange::Position(position) => {
                 let paragraphs = paragraphs?;
-                let on = |script| pdfcraft_engine::text_script::is_in(paragraphs.text, paragraphs.selection.as_ref(), script);
+                let on = |script| add_pdf_engine::text_script::is_in(paragraphs.text, paragraphs.selection.as_ref(), script);
                 match position {
                     BaselinePosition::Superscript => Some(Special::Script(Script::Super)),
                     BaselinePosition::Subscript => Some(Special::Script(Script::Sub)),
@@ -617,7 +616,7 @@ fn committed(edits: &[EditEvent<FormatTextChange>]) -> Vec<&FormatTextChange> {
 /// Applies the edits of one pass to `target`: the engine edit that follows is one undoable change
 /// (`apply_line_format`, `restyle_draft` or an `UpdateContent`), made only when something changed.
 /// Only this pass's own edits are applied, so a second pass in a frame applies nothing again.
-pub(crate) fn apply(ctx: &egui::Context, app: &mut PdfCraftApp, view: usize, target: Target, edits: &[EditEvent<FormatTextChange>]) {
+pub(crate) fn apply(ctx: &egui::Context, app: &mut AddPdfApp, view: usize, target: Target, edits: &[EditEvent<FormatTextChange>]) {
     let changes = committed(edits);
     if changes.is_empty() {
         return;
@@ -669,10 +668,9 @@ pub(crate) fn apply(ctx: &egui::Context, app: &mut PdfCraftApp, view: usize, tar
             }
             if style != text {
                 // The reusable style follows the selection only when the edit took, so a refused one adds nothing odd later.
-                if app.apply_edit(
-                    ctx,
-                    pdfcraft_engine::Edit::UpdateContent { page, index, content: pdfcraft_engine::AddedContent::Text(style.clone()) },
-                ) {
+                if app
+                    .apply_edit(ctx, add_pdf_engine::Edit::UpdateContent { page, index, content: add_pdf_engine::AddedContent::Text(style.clone()) })
+                {
                     app.text_style = AddedText { text: String::new(), rect: [0.0; 4], aligns: Vec::new(), ..style };
                 }
             }
@@ -695,7 +693,7 @@ pub(crate) fn apply(ctx: &egui::Context, app: &mut PdfCraftApp, view: usize, tar
 
 /// The open paragraph's changes applied to its editor; whether anything changed, so the caller
 /// applies the paragraph.
-fn apply_paragraph(ctx: &egui::Context, app: &mut PdfCraftApp, ed: &mut LineEditor, changes: &[&FormatTextChange]) -> bool {
+fn apply_paragraph(ctx: &egui::Context, app: &mut AddPdfApp, ed: &mut LineEditor, changes: &[&FormatTextChange]) -> bool {
     let before = (ed.look.clone(), ed.extras);
     let mut changed = false;
     // An installed family and its style row arrive as two changes of the same pass.
@@ -783,29 +781,29 @@ mod tests {
     }
 
     /// An app with one added text, "Proof", on page 0.
-    fn app_with_text() -> PdfCraftApp {
-        let mut app = PdfCraftApp::for_unit_tests();
+    fn app_with_text() -> AddPdfApp {
+        let mut app = AddPdfApp::for_unit_tests();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         app.open_bytes(&egui::Context::default(), "a.pdf", None, one_page_pdf()).unwrap();
         let text = AddedText { rect: [20.0, 200.0, 180.0, 220.0], text: "Proof".into(), size: 12.0, ..Default::default() };
-        assert!(app.apply_edit(&egui::Context::default(), pdfcraft_engine::Edit::AddText { page: 0, text }));
+        assert!(app.apply_edit(&egui::Context::default(), add_pdf_engine::Edit::AddText { page: 0, text }));
         app
     }
 
     /// The added text as the page has it.
-    fn item(app: &PdfCraftApp) -> AddedText {
+    fn item(app: &AddPdfApp) -> AddedText {
         match &app.session.get(app.views[0].id).unwrap().added()[0].content {
-            pdfcraft_engine::AddedContent::Text(t) => t.clone(),
+            add_pdf_engine::AddedContent::Text(t) => t.clone(),
             other => panic!("{other:?}"),
         }
     }
 
     /// How many changes the document has to undo.
-    fn undo_depth(app: &PdfCraftApp) -> usize {
+    fn undo_depth(app: &AddPdfApp) -> usize {
         app.session.get(app.views[0].id).unwrap().undo_depth()
     }
 
-    fn open_draft(app: &mut PdfCraftApp) -> TextDraft {
+    fn open_draft(app: &mut AddPdfApp) -> TextDraft {
         let stored = item(app);
         let draft = TextDraft::new(0, Some(0), stored.rect, stored.text.clone(), stored);
         app.views[0].session.content.draft = Some(draft.clone());

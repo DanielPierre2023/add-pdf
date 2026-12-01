@@ -1,13 +1,13 @@
 //! The Crop tool (Acrobat: Edit ▸ Crop pages): drag a rectangle on a page to crop it to that
 //! rectangle; double-click a page to open Set Page Boxes for it.
 
+use add_pdf_engine::{BoxSpec, Edit, PageBox};
+use add_pdf_render::DocInfo;
 use craft::behavior::{CancelReason, Cursor, CursorIcon};
 use craft::pages::ui::PlacedPage;
 use craft::ui::canvas::{CanvasTool, CropShield, ToolAction, ToolContext, ToolPath, ToolPointer, paint_outside};
 use craft::ui::primitives::Draw;
 use craft::ui::style::DataColor;
-use pdfcraft_engine::{BoxSpec, Edit, PageBox};
-use pdfcraft_render::DocInfo;
 
 use super::page_box_drag::{PageBoxDrag, page_under};
 use crate::canvas::PageXform;
@@ -31,7 +31,7 @@ pub(crate) fn crop_edit(info: &DocInfo, done: &CropResult) -> Option<Edit> {
     Some(Edit::SetPageBox { pages: vec![done.page], which: PageBox::Crop, spec: BoxSpec::Rect(rect) })
 }
 
-fn to_user(page: &pdfcraft_render::PageInfo, vx: f32, vy: f32) -> [f64; 2] {
+fn to_user(page: &add_pdf_render::PageInfo, vx: f32, vy: f32) -> [f64; 2] {
     let u = page.view_to_user(vx, vy);
     [f64::from(u[0]), f64::from(u[1])]
 }

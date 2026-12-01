@@ -1,5 +1,5 @@
 [package]
-name = "pdfcraft-xfdf"
+name = "add-pdf-xfdf"
 description = "Comment and form data exchange: XFDF (ISO 19444-1) and FDF import/export, form data as XML, CSV and tab-delimited text"
 version.workspace = true
 edition.workspace = true
@@ -9,11 +9,11 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-craft-xfdf = { git = "https://github.com/storytold/craft-libs", rev = "0a6e42b80bfd586aee6ee1144aa98cf1ea37a844", version = "0.1.0" }
-pdfcraft-cos = { workspace = true }
-pdfcraft-annot = { workspace = true }
-pdfcraft-forms = { workspace = true }
-pdfcraft-model = { workspace = true }
+craft-xfdf = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "0a6e42b80bfd586aee6ee1144aa98cf1ea37a844", version = "0.1.0" }
+add-pdf-cos = { workspace = true }
+add-pdf-annot = { workspace = true }
+add-pdf-forms = { workspace = true }
+add-pdf-model = { workspace = true }
 craft-csv = { workspace = true }
 craft-xml = { workspace = true }
 base64 = "0.23"

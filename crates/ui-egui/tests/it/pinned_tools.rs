@@ -1,11 +1,11 @@
 //! Pinned tools on Home: pin tools, unpin tools, persistence across sessions,
 //! selection modal, and the sidebar pin toggle.
 
+use add_pdf_ui_egui::{AddPdfApp, LeftPanel};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_ui_egui::{LeftPanel, PdfCraftApp};
 
-fn harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
+fn harness(setup: impl FnOnce(&mut AddPdfApp) + 'static) -> Harness<'static, AddPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1000.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -78,7 +78,7 @@ fn persistence_round_trip_and_sanitization() {
         "pinned_tools": ["redact", "nonexistent_junk", "redact", "edit", "another_unknown", "protect"]
     })
     .to_string();
-    restored.apply_settings(&pdfcraft_ui_egui::settings::import_json(&malicious_or_corrupt).0);
+    restored.apply_settings(&add_pdf_ui_egui::settings::import_json(&malicious_or_corrupt).0);
     assert_eq!(restored.pinned_tools, vec!["redact", "edit", "protect"]);
 }
 

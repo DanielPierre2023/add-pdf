@@ -2,12 +2,12 @@
 //! old page.
 
 use crate::support::AppHarness as _;
+use add_pdf_ui_egui::AddPdfApp;
 use craft::ui::primitives::textures::TextureState; // PLAN: assumed facade path of `TextureState`
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
-use pdfcraft_ui_egui::PdfCraftApp;
 
-fn harness() -> Harness<'static, PdfCraftApp> {
+fn harness() -> Harness<'static, AddPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -22,7 +22,7 @@ fn harness() -> Harness<'static, PdfCraftApp> {
 }
 
 /// Run frames until `ready`, rendering in between (renders arrive between frames).
-fn wait(h: &mut Harness<'static, PdfCraftApp>, what: &str, ready: impl Fn(&PdfCraftApp) -> bool) {
+fn wait(h: &mut Harness<'static, AddPdfApp>, what: &str, ready: impl Fn(&AddPdfApp) -> bool) {
     for _ in 0..600 {
         h.run_steps(1);
         if ready(h.state()) {
@@ -35,7 +35,7 @@ fn wait(h: &mut Harness<'static, PdfCraftApp>, what: &str, ready: impl Fn(&PdfCr
 
 /// The size of view `i`'s first page picture once it is drawn; a stand-in for a page still loading
 /// is never counted.
-fn page_size(s: &PdfCraftApp, i: usize) -> Option<egui::Vec2> {
+fn page_size(s: &AddPdfApp, i: usize) -> Option<egui::Vec2> {
     match &s.views[i].session.placed.first()?.picture {
         TextureState::Ready(texture) => Some(texture.size_vec2()),
         _ => None,
@@ -53,11 +53,11 @@ fn a_late_edit_turns_the_page_in_both_panes() {
     h.run_steps(4);
     assert_eq!(h.state().views.len(), 2);
     assert_eq!(h.state().views[0].id, h.state().views[1].id, "one document in both panes");
-    let portrait = |s: &PdfCraftApp, i: usize| page_size(s, i).is_some_and(|size| size.y > size.x);
-    let landscape = |s: &PdfCraftApp, i: usize| page_size(s, i).is_some_and(|size| size.x > size.y);
+    let portrait = |s: &AddPdfApp, i: usize| page_size(s, i).is_some_and(|size| size.y > size.x);
+    let landscape = |s: &AddPdfApp, i: usize| page_size(s, i).is_some_and(|size| size.x > size.y);
     wait(&mut h, "both panes drawn", |s| portrait(s, 0) && portrait(s, 1));
     let id = h.state().views[0].id;
-    let rotation = |h: &Harness<'static, PdfCraftApp>| h.state().session.get(id).unwrap().info.pages[0].rotation;
+    let rotation = |h: &Harness<'static, AddPdfApp>| h.state().session.get(id).unwrap().info.pages[0].rotation;
     h.set_option("palette", "rotate pages clockwise").unwrap();
     h.run_steps(2);
     assert!(h.state().palette_open);

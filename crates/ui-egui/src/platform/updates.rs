@@ -10,12 +10,12 @@ use craft::update::stack_dialogs::{CheckChoice, UpdateCheckDialog};
 #[cfg(not(target_arch = "wasm32"))]
 use craft::update::updater::{Action, Status};
 
-use crate::PdfCraftApp;
+use crate::AddPdfApp;
 
-/// Where every PdfCraft release is listed.
-pub const RELEASES_PAGE: &str = "https://github.com/storytold/pdfcraft/releases";
+/// Where every ADD PDF release is listed.
+pub const RELEASES_PAGE: &str = "https://github.com/DanielPierre2023/add-pdf/releases";
 
-impl PdfCraftApp {
+impl AddPdfApp {
     /// Whether the app asks for a newer release on its first frame (off until the desktop app turns it on).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn set_startup_update_check(&mut self, on: bool) {

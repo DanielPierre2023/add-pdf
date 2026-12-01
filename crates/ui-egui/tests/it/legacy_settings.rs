@@ -1,8 +1,8 @@
 //! The last release's `app.ron` becomes `config.toml` once.
 
+use add_pdf_ui_egui::settings::{AddPdfSettings, legacy_files_in};
 use craft::settings::{Location, OpenOptions, SettingsStore};
 use craft::theme::ModeChoice;
-use pdfcraft_ui_egui::settings::{PdfCraftSettings, legacy_files_in};
 
 /// A RON string literal holding `text`.
 fn ron_string(text: &str) -> String {
@@ -11,12 +11,12 @@ fn ron_string(text: &str) -> String {
 
 #[test]
 fn an_app_ron_from_the_last_release_imports_every_family_once() {
-    let root = std::env::temp_dir().join(format!("pdfcraft-legacy-settings-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("add-pdf-legacy-settings-{}", std::process::id()));
     let (first, second, config) = (root.join("first"), root.join("second"), root.join("config"));
     for dir in [&first, &second, &config] {
         std::fs::create_dir_all(dir).unwrap();
     }
-    // The nearer folder holds only a PrintCraft entry; the stale one a PdfCraft entry that must not win.
+    // The nearer folder holds only a PrintCraft entry; the stale one an ADD PDF entry that must not win.
     let printcraft = serde_json::json!({
         "author": "Printer",
         "recent_limit": 7,
@@ -27,16 +27,16 @@ fn an_app_ron_from_the_last_release_imports_every_family_once() {
     })
     .to_string();
     let first_ron = format!("{{\"printcraft\": {}}}", ron_string(&printcraft));
-    let second_ron = format!("{{\"pdfcraft\": {}}}", ron_string(r#"{"author":"Stale"}"#));
+    let second_ron = format!("{{\"add-pdf\": {}}}", ron_string(r#"{"author":"Stale"}"#));
     std::fs::write(first.join("app.ron"), &first_ron).unwrap();
     std::fs::write(second.join("app.ron"), &second_ron).unwrap();
     let folders = [first.clone(), second.clone()];
 
-    let options = || OpenOptions::<PdfCraftSettings>::new(Location::Dir(config.clone())).legacy(legacy_files_in(&folders));
+    let options = || OpenOptions::<AddPdfSettings>::new(Location::Dir(config.clone())).legacy(legacy_files_in(&folders));
     let (mut store, _report) = SettingsStore::open_with(options());
     {
         let s = store.get();
-        assert_eq!(s.view.author.as_deref(), Some("Printer"), "the nearer folder's PrintCraft entry wins over a stale PdfCraft one");
+        assert_eq!(s.view.author.as_deref(), Some("Printer"), "the nearer folder's PrintCraft entry wins over a stale ADD PDF one");
         assert_eq!(s.recent.recent_limit, Some(7));
         assert_eq!(s.layout.reopen_last_session, Some(false));
         assert!(matches!(s.layout.theme, Some(ModeChoice::Dark)));
@@ -49,7 +49,7 @@ fn an_app_ron_from_the_last_release_imports_every_family_once() {
     assert_eq!(std::fs::read_to_string(first.join("app.ron")).unwrap(), first_ron, "the old file is untouched");
 
     // A second open reads config.toml: a changed old file is not imported again.
-    let changed = format!("{{\"pdfcraft\": {}}}", ron_string(r#"{"author":"Changed"}"#));
+    let changed = format!("{{\"add-pdf\": {}}}", ron_string(r#"{"author":"Changed"}"#));
     std::fs::write(first.join("app.ron"), changed).unwrap();
     let (again, _report) = SettingsStore::open_with(options());
     assert_eq!(again.get().view.author.as_deref(), Some("Printer"));

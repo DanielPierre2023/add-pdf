@@ -8,6 +8,9 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 
+use add_pdf_engine::text_links::TextLink;
+use add_pdf_engine::{DocId, Edit};
+use add_pdf_render::{DestView, DocInfo, LayerOp, LinkTarget, PageText, RenderRequest, RequestKind};
 use craft::behavior::{CanvasView, PointerButton, PressPhase, Selection};
 use craft::host::queue::{JobQueue, QueueOptions};
 use craft::pages::ui::{
@@ -24,11 +27,8 @@ use craft::ui::runtime::env::Env;
 use craft::ui::runtime::focus::{self, FocusTarget};
 use craft::ui::style::DataColor;
 use egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
-use pdfcraft_engine::text_links::TextLink;
-use pdfcraft_engine::{DocId, Edit};
-use pdfcraft_render::{DestView, DocInfo, LayerOp, LinkTarget, PageText, RenderRequest, RequestKind};
 
-use crate::{PdfCraftApp, QuickTool, RightPanel, comments};
+use crate::{AddPdfApp, QuickTool, RightPanel, comments};
 
 mod area;
 pub(crate) mod bars;
@@ -75,12 +75,12 @@ pub const PT: f32 = 96.0 / 72.0;
 
 /// User-space editing frame: explicit PDF/editor crops apply, but the page edge does not
 /// truncate a selected image's handles. Body hit testing still respects page visibility.
-pub fn image_selectable_bounds(im: &pdfcraft_engine::PageImage) -> [f64; 4] {
+pub fn image_selectable_bounds(im: &add_pdf_engine::PageImage) -> [f64; 4] {
     im.frame_rect().unwrap_or(im.rect)
 }
 
 /// Screen-space editing frame, including selected handles outside the page.
-pub fn image_screen_rect(im: &pdfcraft_engine::PageImage, xf: &PageXform, info: &DocInfo, page: usize) -> Rect {
+pub fn image_screen_rect(im: &add_pdf_engine::PageImage, xf: &PageXform, info: &DocInfo, page: usize) -> Rect {
     xf.user_rect_f64(info, page, image_selectable_bounds(im))
 }
 
@@ -124,7 +124,7 @@ pub struct Snapshot {
 /// A snapshot reads like its source document, plus the snapshot suffix that tells
 /// the tabs apart. Without a title the file name (which already carries the suffix)
 /// is enough.
-pub(crate) fn tab_label(app: &PdfCraftApp, index: usize) -> Option<String> {
+pub(crate) fn tab_label(app: &AddPdfApp, index: usize) -> Option<String> {
     let view = app.views.get(index)?;
     let doc = app.session.get(view.id)?;
     let Some(snap) = view.snapshot.as_ref() else { return Some(doc.display_name()) };
@@ -228,7 +228,7 @@ pub struct DocView {
     pub(crate) auto_ocr_skipped: std::collections::HashMap<usize, u64>,
     /// Scans Edit found while no engine could read them, with the document's edit generation
     /// then: they wait for one (the web build downloads the models when first needed), and are
-    /// read once the models are in (see `PdfCraftApp::ocr_models_loaded`) or the document changes.
+    /// read once the models are in (see `AddPdfApp::ocr_models_loaded`) or the document changes.
     pub(crate) auto_ocr_awaiting_models: std::collections::HashMap<usize, u64>,
     /// Pages selected in the organize grid or the Pages panel (0-based). Empty means "the current page".
     pub selected: Selection<usize>,
@@ -261,7 +261,7 @@ pub struct DocView {
     /// The bookmarks open in the Bookmarks panel, by their path in the outline.
     pub(crate) bookmarks_open: OpenSet<Vec<usize>>,
     /// How many Apply redactions steps are in effect in this view. While it is above 0, Save
-    /// proposes the name with `_Redacted` ([`pdfcraft_engine::redacted_file_name`]), and while it is
+    /// proposes the name with `_Redacted` ([`add_pdf_engine::redacted_file_name`]), and while it is
     /// above `redactions_downloaded`, Save asks where.
     /// Undo of an Apply redactions step takes one off and Redo adds it back. Reload and a desktop
     /// save set it to 0, and Revert sets it to `redactions_downloaded`; after a desktop save the document has the name it was saved
@@ -344,7 +344,7 @@ pub struct PageSession {
     pub(crate) marks_across_pages: Option<usize>,
     /// Edit text: the lines per page (with the document generation they were read at), and the
     /// line being edited.
-    pub(crate) edit_lines: HashMap<usize, (u64, Vec<pdfcraft_engine::TextBlock>)>,
+    pub(crate) edit_lines: HashMap<usize, (u64, Vec<add_pdf_engine::TextBlock>)>,
     /// Edit text: a click on grouped artwork with text queued [`Edit::PrepareText`] for its page:
     /// the page and the point clicked (user space), whose paragraph opens once the page is
     /// prepared, so one click on grouped text starts editing it.
@@ -356,7 +356,7 @@ pub struct PageSession {
     /// The box a click switched to while another paragraph was being edited: it opens once the
     /// queued edit has applied, so its index and geometry come from the document it now is (#2022).
     /// It is held as the paragraph's text and box, not an index: the edit can regroup the page.
-    pub(crate) pending_text_open: Option<(usize, pdfcraft_engine::BlockKey)>,
+    pub(crate) pending_text_open: Option<(usize, add_pdf_engine::BlockKey)>,
     pub(crate) text_background: crate::edit_text_ui::TextBackground,
     pub(crate) move_background: crate::content_ui::MoveBackground,
     pub(crate) objects: crate::object_ui::ObjectSelection,
@@ -741,7 +741,7 @@ impl DocView {
 }
 
 /// Acts on the notice bar button that was clicked.
-fn apply_notice(app: &mut PdfCraftApp, ctx: &egui::Context, index: usize, notice: Option<Notice>) {
+fn apply_notice(app: &mut AddPdfApp, ctx: &egui::Context, index: usize, notice: Option<Notice>) {
     match notice {
         #[cfg(not(target_arch = "wasm32"))]
         Some(Notice::Reload) => app.reload_request = app.views.get(index).map(|view| view.id),
@@ -780,7 +780,7 @@ fn apply_notice(app: &mut PdfCraftApp, ctx: &egui::Context, index: usize, notice
 /// tab is looked up by its view key (indices may have shifted since the click, and split view can
 /// show one document in two tabs), and the flag rides its own view, so a stale flag can never
 /// close the wrong tab. Whether a tab was closed (or asked about).
-fn close_requested_tab(ctx: &egui::Context, app: &mut PdfCraftApp, index: usize) -> bool {
+fn close_requested_tab(ctx: &egui::Context, app: &mut AddPdfApp, index: usize) -> bool {
     let pending = app.views.get(index).filter(|v| v.close_requested).map(|v| v.view_key()).and_then(|key| app.tab_with_key(key));
     let Some(i) = pending else { return false };
     app.views[i].close_requested = false;
@@ -791,10 +791,10 @@ fn close_requested_tab(ctx: &egui::Context, app: &mut PdfCraftApp, index: usize)
 /// Follows the link, or the bookmark's action, that was clicked. A link to another file comes
 /// back, to be opened once the document is no longer borrowed.
 pub(crate) fn follow_link(
-    app: &mut PdfCraftApp,
+    app: &mut AddPdfApp,
     index: usize,
     target: Option<LinkTarget>,
-) -> Option<(pdfcraft_engine::DocId, String, pdfcraft_render::RemoteDestination)> {
+) -> Option<(add_pdf_engine::DocId, String, add_pdf_render::RemoteDestination)> {
     let view_id = app.views[index].id;
     match target? {
         LinkTarget::Page(p, dest) => {
@@ -806,7 +806,7 @@ pub(crate) fn follow_link(
         LinkTarget::Uri(u) => app.request_document_url(&u, crate::LinkOrigin::Link),
         LinkTarget::SetLayers { changes, preserve_rb } => set_layers(app, index, &changes, preserve_rb),
         LinkTarget::RemoteGoTo { file, destination, .. } => return Some((view_id, file, destination)),
-        // Run by `PdfCraftApp::run_link_script`, which needs the link's page and index.
+        // Run by `AddPdfApp::run_link_script`, which needs the link's page and index.
         LinkTarget::JavaScript(_) => {}
         LinkTarget::Other(s) => app.notify_fmt("This PDF uses the unsupported {s} action.", &[("s", &s)]),
     }
@@ -816,7 +816,7 @@ pub(crate) fn follow_link(
 /// A Snapshot area's bar choice, a signature rectangle drawn, or an empty signature field clicked.
 /// Returns the tool to go on with.
 fn finish_sign_requests(
-    app: &mut PdfCraftApp,
+    app: &mut AddPdfApp,
     ctx: &egui::Context,
     index: usize,
     mut tool: QuickTool,
@@ -860,7 +860,7 @@ fn finish_sign_requests(
 /// What the page body reads besides the session, settled before the page view is shown: the document, the tool and
 /// the frame's facts. One per pass; the body never changes it.
 struct PageBodyCx<'a> {
-    doc: &'a pdfcraft_engine::Document,
+    doc: &'a add_pdf_engine::Document,
     info: &'a DocInfo,
     revisions: &'a PageRevisions,
     /// The tool the page sees ([`page_tool`] keeps the rule that copied comments on the pointer make it Select).
@@ -899,7 +899,7 @@ struct PageBodyCx<'a> {
     prefs: &'a comments::CommentPrefs,
     /// The user's Redaction Tool Properties hover colour and opacity, a data colour, not a theme role (L-90).
     redact_hover: ([f64; 3], f64),
-    form: &'a Arc<Vec<pdfcraft_engine::FormField>>,
+    form: &'a Arc<Vec<add_pdf_engine::FormField>>,
     today: (i64, u32, u32),
     units: crate::units::Unit,
     find_marks: &'a [TextMark],
@@ -1196,7 +1196,7 @@ fn route_press(
 }
 
 /// Request the clipboard at a page-space menu point.
-fn request_paste_at_page(app: &PdfCraftApp, ctx: &egui::Context, index: usize, page: usize, at: [f64; 2]) {
+fn request_paste_at_page(app: &AddPdfApp, ctx: &egui::Context, index: usize, page: usize, at: [f64; 2]) {
     let Some(view) = app.views.get(index) else { return };
     let Some(info) = app.session.get(view.id).and_then(|doc| doc.info.pages.get(page)) else { return };
     let Some(xf) = view.page_xform(page) else { return };
@@ -1604,7 +1604,7 @@ fn text_demand(view: &DocView, visible: std::ops::Range<usize>, hand: bool) -> (
 }
 
 /// Draws the document tab at `index` in the room left in `ui`: [`document_area_at`] with the available rect.
-pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
+pub fn document_area(app: &mut AddPdfApp, index: usize, ui: &mut egui::Ui) {
     let rect = ui.available_rect_before_wrap();
     // The output is for callers that place two views (Compare); a whole tab has nothing to sync.
     let _ = document_area_at(app, index, rect, ui);
@@ -1617,7 +1617,7 @@ pub fn document_area(app: &mut PdfCraftApp, index: usize, ui: &mut egui::Ui) {
 /// It records the pass's facts on the view for readers between frames (`textures`, `spacing`, the viewport, the
 /// canvas view, the middle-button scroll); nothing in the next pass reads them to compute its result.
 #[allow(clippy::cognitive_complexity)]
-pub fn document_area_at(app: &mut PdfCraftApp, index: usize, rect: Rect, ui: &mut egui::Ui) -> Option<PageViewOutput> {
+pub fn document_area_at(app: &mut AddPdfApp, index: usize, rect: Rect, ui: &mut egui::Ui) -> Option<PageViewOutput> {
     // The seam returns `None` for a tab that closes, has no pages or shows the Organize grid: no page view runs there,
     // and `PageViewOutput` cannot be built outside its crate.
     // The Search panel closed: its search moves to the find bar.
@@ -1988,7 +1988,7 @@ pub fn document_area_at(app: &mut PdfCraftApp, index: usize, rect: Rect, ui: &mu
         )
     };
     let mut open_props: Option<(usize, usize)> = None;
-    let mut recolour: Option<pdfcraft_engine::Rgb> = None;
+    let mut recolour: Option<add_pdf_engine::Rgb> = None;
     let mut image_action = pick.image;
     match pick.canvas {
         Some(comments::CanvasAction::Edit(e)) => app.views[index].session.pending_edit = Some(*e),
@@ -2007,7 +2007,7 @@ pub fn document_area_at(app: &mut PdfCraftApp, index: usize, rect: Rect, ui: &mu
         }
         // Other…: the picker's answer colours every selected comment, as a colour cell does.
         Some(comments::CanvasAction::ColourRequest(request)) => {
-            app.open_colour_picker(crate::colour_picker::PickerHost::App, request, |app: &mut PdfCraftApp, ctx: &egui::Context, colour| {
+            app.open_colour_picker(crate::colour_picker::PickerHost::App, request, |app: &mut AddPdfApp, ctx: &egui::Context, colour| {
                 app.colour_selected_comments(ctx, comments::to_rgb(colour));
             });
         }
@@ -2057,21 +2057,21 @@ struct FrameRequests {
     form_notice: Option<crate::forms_ui::FormNotice>,
     copy_selected: bool,
     /// A colour picked for every selected comment (Colour in the page's menu).
-    recolour: Option<pdfcraft_engine::Rgb>,
-    remote_open: Option<(pdfcraft_engine::DocId, String, pdfcraft_render::RemoteDestination)>,
+    recolour: Option<add_pdf_engine::Rgb>,
+    remote_open: Option<(add_pdf_engine::DocId, String, add_pdf_render::RemoteDestination)>,
     /// A table drawn with the prepare tool: its page and user-space rectangle.
     open_table: Option<(usize, [f64; 4])>,
     /// The Crop tool's double-click: open Set Page Boxes on the current page.
     open_boxes: bool,
     /// Fill & Sign needs a signature (`false`) or initials (`true`) first.
     open_signature: Option<bool>,
-    form: Arc<Vec<pdfcraft_engine::FormField>>,
+    form: Arc<Vec<add_pdf_engine::FormField>>,
     generation: u64,
 }
 
 /// Opens the dialogs and runs the app commands the frame asked for.
 #[allow(clippy::cognitive_complexity)]
-fn apply_frame_requests(app: &mut PdfCraftApp, ctx: &egui::Context, index: usize, requests: FrameRequests) {
+fn apply_frame_requests(app: &mut AddPdfApp, ctx: &egui::Context, index: usize, requests: FrameRequests) {
     let FrameRequests {
         open_props,
         field_props,
@@ -2121,15 +2121,15 @@ fn apply_frame_requests(app: &mut PdfCraftApp, ctx: &egui::Context, index: usize
     }
     if let Some((made_by, marks, head)) = app.views[index].session.pending_marks.take() {
         let author = app.comment_prefs.author.clone();
-        let edits: Vec<pdfcraft_engine::Edit> = marks
+        let edits: Vec<add_pdf_engine::Edit> = marks
             .into_iter()
             .map(|(page, quads)| {
                 if made_by == QuickTool::Comment(comments::CommentTool::Highlight) {
                     // An area highlight: a highlight over the box.
                     let style = app.comment_prefs.style(comments::CommentTool::Highlight);
-                    pdfcraft_engine::Edit::AddAnnotation(pdfcraft_engine::NewAnnotation {
+                    add_pdf_engine::Edit::AddAnnotation(add_pdf_engine::NewAnnotation {
                         page,
-                        shape: pdfcraft_engine::Shape::TextMarkup { kind: pdfcraft_engine::Markup::Highlight, quads },
+                        shape: add_pdf_engine::Shape::TextMarkup { kind: add_pdf_engine::Markup::Highlight, quads },
                         style,
                         contents: String::new(),
                         author: author.clone(),
@@ -2231,7 +2231,7 @@ fn apply_frame_requests(app: &mut PdfCraftApp, ctx: &egui::Context, index: usize
         }
         Some(PageMenuAction::FlattenComments) => {
             app.views[index].session.comments.select(None);
-            app.views[index].session.pending_edit = Some(pdfcraft_engine::Edit::Flatten { comments: true, fields: false });
+            app.views[index].session.pending_edit = Some(add_pdf_engine::Edit::Flatten { comments: true, fields: false });
         }
         Some(PageMenuAction::AddBookmark) => {
             app.bookmark_action(ctx, crate::panels::BmAction::New);
@@ -2249,7 +2249,7 @@ fn apply_frame_requests(app: &mut PdfCraftApp, ctx: &egui::Context, index: usize
             app.add_image_dialog();
         }
         Some(PageMenuAction::DeletePage(page)) => {
-            app.views[index].session.pending_edit = Some(pdfcraft_engine::Edit::DeletePages { pages: vec![page] });
+            app.views[index].session.pending_edit = Some(add_pdf_engine::Edit::DeletePages { pages: vec![page] });
         }
         Some(PageMenuAction::ExportPdf) => {
             app.select_tool(ctx, "export");

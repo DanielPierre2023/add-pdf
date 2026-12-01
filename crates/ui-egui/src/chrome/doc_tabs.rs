@@ -9,7 +9,7 @@ use craft::ui::contract::{Props as _, Show as _, ShowContainer as _};
 use craft::ui::menu::{Menu, MenuItem};
 use craft::ui::tabs::{DocumentTab, DocumentTabs, DocumentTabsEvent};
 
-use crate::PdfCraftApp;
+use crate::AddPdfApp;
 use crate::panes::Place;
 use crate::tab_context::Action;
 
@@ -23,7 +23,7 @@ pub(crate) enum StripTab {
 }
 
 /// The strip of `place`: its tabs in pane order, then (main strip only) Combine files.
-pub(crate) fn strip(app: &mut PdfCraftApp, ui: &mut egui::Ui, place: Place) {
+pub(crate) fn strip(app: &mut AddPdfApp, ui: &mut egui::Ui, place: Place) {
     let mut tabs: Vec<DocumentTab<StripTab>> = Vec::new();
     for index in app.tabs_in(place) {
         let Some(view) = app.views.get(index) else { continue };

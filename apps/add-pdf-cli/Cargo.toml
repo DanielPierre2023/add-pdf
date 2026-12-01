@@ -1,0 +1,38 @@
+[package]
+name = "add-pdf-cli"
+description = "ADD PDF command-line tool: inspect, render and robustness-check PDFs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "add-pdf-cli"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+add-pdf-render = { workspace = true }
+serde_json = { workspace = true }
+add-pdf-engine = { workspace = true }
+add-pdf-audit = { workspace = true }
+add-pdf-cos = { workspace = true }
+add-pdf-preflight = { workspace = true }
+add-pdf-automation = { workspace = true }
+add-pdf-platform = { workspace = true }
+base64 = "0.23"
+craft = { workspace = true, features = ["automation", "atomic"] }
+
+[dev-dependencies]
+# Decodes `render` output in tests/it/owner_password.rs.
+craft-image-codecs = { workspace = true }
+
+[build-dependencies]
+# VERSIONINFO for add-pdf-cli.exe; build.rs only uses it when targeting Windows.
+winresource = "0.1"
+
+[features]
+default = ["mcp"]
+# The opt-in MCP server (`add-pdf-cli mcp`). Build with --no-default-features to leave it out.
+mcp = ["add-pdf-automation/mcp"]

@@ -3,10 +3,10 @@
 use craft::ui::contract::overlay::{Anchor, Dismiss};
 use craft::ui::contract::{Bind, ShowContainer as _};
 // PLAN: assumed `craft::ui::pickers` re-exports `CalendarPopover`, `DatePrecision` and `PickedDate`.
+use add_pdf_engine::form_scripts::{DateTime, format_date, parse_date};
 use craft::ui::pickers::{CalendarPopover, DatePrecision, PickedDate};
 use craft::ui::runtime::focus::{FocusPolicy, Initial};
 use egui::Rect;
-use pdfcraft_engine::form_scripts::{DateTime, format_date, parse_date};
 
 /// `text`'s date, as the calendar shows it.
 fn picked_date(text: &str, fmt: &str) -> Option<PickedDate> {

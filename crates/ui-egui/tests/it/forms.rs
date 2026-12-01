@@ -1,8 +1,8 @@
 //! Filling in a form in the real shell (egui_kittest): typing, Tab, check boxes, radios, choices.
 
+use add_pdf_ui_egui::AddPdfApp;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_ui_egui::PdfCraftApp;
 
 use std::sync::Arc;
 
@@ -19,13 +19,13 @@ fn scripted_harness(
     bytes: Vec<u8>,
     zoom: &'static str,
     out: &std::path::Path,
-) -> (Harness<'static, PdfCraftApp>, Arc<ScriptedFiles>) {
+) -> (Harness<'static, AddPdfApp>, Arc<ScriptedFiles>) {
     let files = Arc::new(ScriptedFiles::answering([Picked::Paths(vec![out.to_path_buf()])]));
-    let host = Arc::new(Host::builder(AppInfo { id: "pdfcraft", name: "PdfCraft", version: "0" }).files(files.clone()).build());
+    let host = Arc::new(Host::builder(AppInfo { id: "add-pdf", name: "ADD PDF", version: "0" }).files(files.clone()).build());
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = PdfCraftApp::with_host(host, crate::control::services());
+            let mut app = AddPdfApp::with_host(host, crate::control::services());
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), name, None, bytes).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -38,35 +38,35 @@ fn scripted_harness(
 }
 
 /// The text of the newest notice on screen, if one is shown.
-fn notice(h: &Harness<'static, PdfCraftApp>) -> Option<String> {
+fn notice(h: &Harness<'static, AddPdfApp>) -> Option<String> {
     toast::cards(&h.ctx, &WindowKey::main())
         .last()
         .map(|card| card.toast.title.as_ref().map_or_else(|| card.toast.message.as_str(), |t| t.as_str()).to_owned())
 }
 
-fn undo(h: &mut Harness<'static, PdfCraftApp>) {
+fn undo(h: &mut Harness<'static, AddPdfApp>) {
     let ctx = h.ctx.clone();
     h.state_mut().undo(&ctx);
 }
 
-fn redo(h: &mut Harness<'static, PdfCraftApp>) {
+fn redo(h: &mut Harness<'static, AddPdfApp>) {
     let ctx = h.ctx.clone();
     h.state_mut().redo(&ctx);
 }
 
 /// Runs the button script of field `field` in document `id`, with the harness's context.
-fn run_button_script(h: &mut Harness<'static, PdfCraftApp>, id: pdfcraft_engine::DocId, field: &str, script: &str) {
+fn run_button_script(h: &mut Harness<'static, AddPdfApp>, id: add_pdf_engine::DocId, field: &str, script: &str) {
     let ctx = h.ctx.clone();
     h.state_mut().run_button_script(&ctx, id, field, script);
 }
 
 /// How many notices the main window shows.
-fn card_count(h: &Harness<'static, PdfCraftApp>) -> usize {
+fn card_count(h: &Harness<'static, AddPdfApp>) -> usize {
     toast::cards(&h.ctx, &WindowKey::main()).len()
 }
 
 /// Whether the "Save changes?" prompt is on screen: an alert dialog, the framework's role for the question.
-fn asks_to_save(h: &Harness<'static, PdfCraftApp>) -> bool {
+fn asks_to_save(h: &Harness<'static, AddPdfApp>) -> bool {
     h.query_by(|n| n.role() == egui::accesskit::Role::AlertDialog && n.label().is_some_and(|l| l.starts_with("Save changes to “"))).is_some()
 }
 
@@ -75,7 +75,7 @@ fn save_answer() -> &'static str {
     "Save"
 }
 
-fn harness() -> Harness<'static, PdfCraftApp> {
+fn harness() -> Harness<'static, AddPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -92,7 +92,7 @@ fn harness() -> Harness<'static, PdfCraftApp> {
     h
 }
 
-fn harness_with_bytes(name: &'static str, bytes: Vec<u8>) -> Harness<'static, PdfCraftApp> {
+fn harness_with_bytes(name: &'static str, bytes: Vec<u8>) -> Harness<'static, AddPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -107,23 +107,23 @@ fn harness_with_bytes(name: &'static str, bytes: Vec<u8>) -> Harness<'static, Pd
     h
 }
 
-fn value(h: &Harness<'static, PdfCraftApp>, name: &str) -> Vec<String> {
+fn value(h: &Harness<'static, AddPdfApp>, name: &str) -> Vec<String> {
     let s = h.state();
     s.session.get(s.views[0].id).unwrap().form.iter().find(|f| f.name == name).unwrap().value.clone()
 }
 
 /// Click the centre of a field's widget.
-fn click_field(h: &mut Harness<'static, PdfCraftApp>, name: &str, widget: usize) {
+fn click_field(h: &mut Harness<'static, AddPdfApp>, name: &str, widget: usize) {
     let p = {
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
         let f = doc.form.iter().find(|f| f.name == name).unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, widget).expect("on screen").center()
+        add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, widget).expect("on screen").center()
     };
     click_at(h, p);
 }
 
-fn click_at(h: &mut Harness<'static, PdfCraftApp>, p: egui::Pos2) {
+fn click_at(h: &mut Harness<'static, AddPdfApp>, p: egui::Pos2) {
     h.hover_at(p);
     h.run_steps(1);
     h.drag_at(p);
@@ -133,12 +133,12 @@ fn click_at(h: &mut Harness<'static, PdfCraftApp>, p: egui::Pos2) {
 }
 
 /// Rest the pointer on the centre of a field's widget long enough for a tooltip.
-fn rest_on_field(h: &mut Harness<'static, PdfCraftApp>, name: &str) {
+fn rest_on_field(h: &mut Harness<'static, AddPdfApp>, name: &str) {
     let p = {
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
         let f = doc.form.iter().find(|f| f.name == name).unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen").center()
+        add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen").center()
     };
     h.hover_at(p);
     for _ in 0..40 {
@@ -148,9 +148,9 @@ fn rest_on_field(h: &mut Harness<'static, PdfCraftApp>, name: &str) {
 }
 
 /// Give the `city` field these properties, as the Properties dialog would.
-fn set_city(h: &mut Harness<'static, PdfCraftApp>, props: pdfcraft_engine::FieldProps) {
+fn set_city(h: &mut Harness<'static, AddPdfApp>, props: add_pdf_engine::FieldProps) {
     let ctx_h = h.ctx.clone();
-    h.state_mut().apply_edit(&ctx_h, pdfcraft_engine::Edit::SetFieldProps { name: "city".into(), props: Box::new(props) });
+    h.state_mut().apply_edit(&ctx_h, add_pdf_engine::Edit::SetFieldProps { name: "city".into(), props: Box::new(props) });
     h.run_steps(3);
 }
 
@@ -158,7 +158,7 @@ fn set_city(h: &mut Harness<'static, PdfCraftApp>, props: pdfcraft_engine::Field
 #[test]
 fn a_read_only_fields_tooltip_shows_on_hover() {
     let mut h = harness();
-    set_city(&mut h, pdfcraft_engine::FieldProps { tooltip: Some("Where you live".into()), read_only: Some(true), ..Default::default() });
+    set_city(&mut h, add_pdf_engine::FieldProps { tooltip: Some("Where you live".into()), read_only: Some(true), ..Default::default() });
     rest_on_field(&mut h, "city");
     assert!(h.query_all_by_label("Where you live").next().is_some());
 }
@@ -183,7 +183,7 @@ fn read_only_widgets_are_skipped_by_tab_navigation() {
         let locked = doc.form.iter().find(|field| field.name == "locked").unwrap();
         assert!(!locked.read_only(), "the field itself is editable");
         assert!(locked.widgets[0].read_only, "only its widget is read-only");
-        let order = pdfcraft_ui_egui::forms_ui::tab_order(&doc.form, &doc.info)
+        let order = add_pdf_ui_egui::forms_ui::tab_order(&doc.form, &doc.info)
             .into_iter()
             .filter_map(|(fi, wi)| doc.form.get(fi).map(|field| (field.name.as_str(), wi)))
             .collect::<Vec<_>>();
@@ -203,14 +203,14 @@ fn read_only_widgets_are_skipped_by_tab_navigation() {
 fn a_blank_tooltip_shows_nothing() {
     use egui::accesskit::Role;
     let mut h = harness();
-    set_city(&mut h, pdfcraft_engine::FieldProps { tooltip: Some("   ".into()), ..Default::default() });
+    set_city(&mut h, add_pdf_engine::FieldProps { tooltip: Some("   ".into()), ..Default::default() });
     let s = h.state();
     let doc = s.session.get(s.views[0].id).unwrap();
     assert_eq!(doc.form.iter().find(|f| f.name == "city").unwrap().tooltip.as_deref(), Some("   "), "the blank /TU is in the file");
     rest_on_field(&mut h, "city");
     assert_eq!(h.query_all_by_role(Role::Tooltip).count(), 0, "a blank /TU shows no tooltip");
     // The same rest does show a tooltip for a field whose /TU has text, so the absence above means something.
-    set_city(&mut h, pdfcraft_engine::FieldProps { tooltip: Some("Where you live".into()), ..Default::default() });
+    set_city(&mut h, add_pdf_engine::FieldProps { tooltip: Some("Where you live".into()), ..Default::default() });
     rest_on_field(&mut h, "city");
     assert!(h.query_all_by_role(Role::Tooltip).count() > 0, "a /TU with text shows a tooltip");
     assert!(h.query_all_by_label("Where you live").next().is_some(), "with the /TU text");
@@ -224,13 +224,13 @@ fn a_field_that_doesnt_scroll_stops_taking_text_when_full() {
     let mut h = harness();
     set_city(
         &mut h,
-        pdfcraft_engine::FieldProps { flags: vec![(pdfcraft_engine::field_flags::DO_NOT_SCROLL, true)], font_size: Some(12.0), ..Default::default() },
+        add_pdf_engine::FieldProps { flags: vec![(add_pdf_engine::field_flags::DO_NOT_SCROLL, true)], font_size: Some(12.0), ..Default::default() },
     );
-    let text_box = |h: &Harness<'static, PdfCraftApp>| {
+    let text_box = |h: &Harness<'static, AddPdfApp>| {
         let s = h.state();
         s.session.get(s.views[0].id).unwrap().field_text_box("city", 0).expect("the city field's text box")
     };
-    let typing = |h: &Harness<'static, PdfCraftApp>| h.state().views[0].session.forms.focus.as_ref().map(|f| f.text.clone()).unwrap_or_default();
+    let typing = |h: &Harness<'static, AddPdfApp>| h.state().views[0].session.forms.focus.as_ref().map(|f| f.text.clone()).unwrap_or_default();
     click_field(&mut h, "city", 0);
     h.event(egui::Event::Text("W".repeat(80)));
     h.run_steps(2);
@@ -260,8 +260,8 @@ fn a_multi_line_auto_sized_field_that_doesnt_scroll_stops_when_full() {
     let mut h = harness();
     set_city(
         &mut h,
-        pdfcraft_engine::FieldProps {
-            flags: vec![(pdfcraft_engine::field_flags::DO_NOT_SCROLL, true)],
+        add_pdf_engine::FieldProps {
+            flags: vec![(add_pdf_engine::field_flags::DO_NOT_SCROLL, true)],
             multiline: Some(true),
             font_size: Some(0.0),
             ..Default::default()
@@ -292,9 +292,9 @@ fn a_multi_line_auto_sized_field_that_doesnt_scroll_stops_when_full() {
 fn a_turned_field_places_the_caret_along_its_turned_text() {
     let mut h = harness();
     // Tall and narrow, with room up it for the text.
-    let props = pdfcraft_engine::FieldProps { rect: Some((0, [240.0, 20.0, 260.0, 170.0])), font_size: Some(10.0), ..Default::default() };
+    let props = add_pdf_engine::FieldProps { rect: Some((0, [240.0, 20.0, 260.0, 170.0])), font_size: Some(10.0), ..Default::default() };
     set_city(&mut h, props);
-    set_city(&mut h, pdfcraft_engine::FieldProps { rotation: Some((0, 90)), ..Default::default() });
+    set_city(&mut h, add_pdf_engine::FieldProps { rotation: Some((0, 90)), ..Default::default() });
     click_field(&mut h, "city", 0);
     assert_eq!(h.state().views[0].session.forms.focus.as_ref().map(|f| f.name.as_str()), Some("city"));
     h.event(egui::Event::Text("Paris".into()));
@@ -303,7 +303,7 @@ fn a_turned_field_places_the_caret_along_its_turned_text() {
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
         let f = doc.form.iter().find(|f| f.name == "city").unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
+        add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
     };
     click_at(&mut h, field.left_top() + egui::vec2(3.0, 2.0));
     h.event(egui::Event::Text("X".into()));
@@ -496,13 +496,13 @@ fn field_keys_and_clicks_set_field_values() {
     assert_eq!(value(&h, "country"), ["fr"]);
 }
 
-fn focused(h: &Harness<'static, PdfCraftApp>) -> Option<(String, usize)> {
+fn focused(h: &Harness<'static, AddPdfApp>) -> Option<(String, usize)> {
     h.state().views[0].session.forms.focus.as_ref().map(|f| (f.name.clone(), f.widget))
 }
 
 /// A text field, a check box, another text field and a pair of radio buttons, one under the
 /// other, then two empty pages.
-fn check_box_harness() -> Harness<'static, PdfCraftApp> {
+fn check_box_harness() -> Harness<'static, AddPdfApp> {
     let bytes = pdf_from_objects(&[
         "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R 6 0 R 10 0 R] /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 7 0 R >> >> >> >>",
         "<< /Type /Pages /Kids [3 0 R 9 0 R 13 0 R] /Count 3 /MediaBox [0 0 300 400] >>",
@@ -540,9 +540,9 @@ fn tab_uses_the_first_remaining_widget_when_focus_leaves_the_order() {
     let ctx_h = h.ctx.clone();
     h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::SetFieldProps {
+        add_pdf_engine::Edit::SetFieldProps {
             name: "pick".into(),
-            props: Box::new(pdfcraft_engine::FieldProps { rect: Some((0, [320.0, 230.0, 336.0, 246.0])), ..Default::default() }),
+            props: Box::new(add_pdf_engine::FieldProps { rect: Some((0, [320.0, 230.0, 336.0, 246.0])), ..Default::default() }),
         },
     );
     h.run_steps(3);
@@ -559,9 +559,9 @@ fn shift_tab_uses_the_previous_remaining_widget_when_focus_leaves_the_order() {
     let ctx_h = h.ctx.clone();
     h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::SetFieldProps {
+        add_pdf_engine::Edit::SetFieldProps {
             name: "last".into(),
-            props: Box::new(pdfcraft_engine::FieldProps { rect: Some((0, [320.0, 270.0, 340.0, 292.0])), ..Default::default() }),
+            props: Box::new(add_pdf_engine::FieldProps { rect: Some((0, [320.0, 270.0, 340.0, 292.0])), ..Default::default() }),
         },
     );
     h.run_steps(3);
@@ -578,9 +578,9 @@ fn shift_tab_wraps_to_the_last_widget_when_focus_leaves_the_order() {
     let ctx_h = h.ctx.clone();
     h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::SetFieldProps {
+        add_pdf_engine::Edit::SetFieldProps {
             name: "first".into(),
-            props: Box::new(pdfcraft_engine::FieldProps { rect: Some((0, [320.0, 350.0, 340.0, 372.0])), ..Default::default() }),
+            props: Box::new(add_pdf_engine::FieldProps { rect: Some((0, [320.0, 350.0, 340.0, 372.0])), ..Default::default() }),
         },
     );
     h.run_steps(3);
@@ -596,10 +596,10 @@ fn tab_and_shift_tab_follow_widget_order_across_pages() {
     let ctx_h = h.ctx.clone();
     h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::AddField {
+        add_pdf_engine::Edit::AddField {
             page: 1,
             rect: [20.0, 350.0, 180.0, 372.0],
-            kind: pdfcraft_engine::NewField::Text { multiline: false },
+            kind: add_pdf_engine::NewField::Text { multiline: false },
             name: Some("second_page".into()),
         },
     );
@@ -607,7 +607,7 @@ fn tab_and_shift_tab_follow_widget_order_across_pages() {
     let order = {
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
-        pdfcraft_ui_egui::forms_ui::tab_order(&doc.form, &doc.info)
+        add_pdf_ui_egui::forms_ui::tab_order(&doc.form, &doc.info)
             .into_iter()
             .filter_map(|(fi, wi)| doc.form.get(fi).map(|field| (field.name.clone(), wi)))
             .collect::<Vec<_>>()
@@ -710,7 +710,7 @@ fn dragging_over_another_fields_text_focuses_it_and_selects_from_the_press() {
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
         let f = doc.form.iter().find(|f| f.name == "name").unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
+        add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
     };
     // From inside the first word ("Ad|a" at the field's auto size, 13.9 pt) to past the end of the text.
     let (from, to) = (egui::pos2(rect.left() + 38.0, rect.center().y), egui::pos2(rect.right() - 8.0, rect.center().y));
@@ -739,7 +739,7 @@ fn date_fields_offer_a_calendar() {
     let ctx_h = h.ctx.clone();
     h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::AddField { page: 0, rect: [50.0, 40.0, 200.0, 60.0], kind: pdfcraft_engine::NewField::Date, name: Some("due".into()) },
+        add_pdf_engine::Edit::AddField { page: 0, rect: [50.0, 40.0, 200.0, 60.0], kind: add_pdf_engine::NewField::Date, name: Some("due".into()) },
     );
     h.run_steps(4);
     click_field(&mut h, "due", 0);
@@ -764,7 +764,7 @@ fn the_calendar_follows_a_complete_date_typed_while_it_is_open() {
     let ctx_h = h.ctx.clone();
     h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::AddField { page: 0, rect: [50.0, 40.0, 200.0, 60.0], kind: pdfcraft_engine::NewField::Date, name: Some("due".into()) },
+        add_pdf_engine::Edit::AddField { page: 0, rect: [50.0, 40.0, 200.0, 60.0], kind: add_pdf_engine::NewField::Date, name: Some("due".into()) },
     );
     h.run_steps(4);
     click_field(&mut h, "due", 0);
@@ -796,15 +796,15 @@ fn an_undelimited_date_field_takes_a_typed_date_and_its_calendar_opens_on_it() {
     let ctx_h = h.ctx.clone();
     h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::AddField { page: 0, rect: [50.0, 40.0, 200.0, 60.0], kind: pdfcraft_engine::NewField::Date, name: Some("due".into()) },
+        add_pdf_engine::Edit::AddField { page: 0, rect: [50.0, 40.0, 200.0, 60.0], kind: add_pdf_engine::NewField::Date, name: Some("due".into()) },
     );
     let ctx_h = h.ctx.clone();
     assert!(h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::SetFieldProps {
+        add_pdf_engine::Edit::SetFieldProps {
             name: "due".into(),
-            props: Box::new(pdfcraft_engine::FieldProps {
-                format: Some(pdfcraft_engine::form_scripts::Format::Date("yyyymmdd".into())),
+            props: Box::new(add_pdf_engine::FieldProps {
+                format: Some(add_pdf_engine::form_scripts::Format::Date("yyyymmdd".into())),
                 ..Default::default()
             }),
         }
@@ -835,15 +835,15 @@ fn the_calendar_picks_today_in_the_fields_format_from_any_month() {
     for (name, rect) in [("due", [50.0, 40.0, 200.0, 60.0]), ("start", [50.0, 80.0, 200.0, 100.0])] {
         let ctx_h = h.ctx.clone();
         h.state_mut()
-            .apply_edit(&ctx_h, pdfcraft_engine::Edit::AddField { page: 0, rect, kind: pdfcraft_engine::NewField::Date, name: Some(name.into()) });
+            .apply_edit(&ctx_h, add_pdf_engine::Edit::AddField { page: 0, rect, kind: add_pdf_engine::NewField::Date, name: Some(name.into()) });
     }
     let ctx_h = h.ctx.clone();
     assert!(h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::SetFieldProps {
+        add_pdf_engine::Edit::SetFieldProps {
             name: "start".into(),
-            props: Box::new(pdfcraft_engine::FieldProps {
-                format: Some(pdfcraft_engine::form_scripts::Format::Date("yyyy-mm-dd".into())),
+            props: Box::new(add_pdf_engine::FieldProps {
+                format: Some(add_pdf_engine::form_scripts::Format::Date("yyyy-mm-dd".into())),
                 ..Default::default()
             }),
         }
@@ -858,7 +858,7 @@ fn the_calendar_picks_today_in_the_fields_format_from_any_month() {
             h.run_steps(2);
         }
         h.get_by_label(shown);
-        if let Ok(dir) = std::env::var("PDFCRAFT_SHOTS") {
+        if let Ok(dir) = std::env::var("ADD_PDF_SHOTS") {
             h.render().unwrap().save(format!("{dir}/calendar-today-{name}.png")).unwrap();
         }
         h.get_by_label("Today").click();
@@ -885,7 +885,7 @@ fn lithuanian_calendar_localizes_months_and_days_without_changing_field_values()
     let ctx_h = h.ctx.clone();
     h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::AddField { page: 0, rect: [50.0, 40.0, 200.0, 60.0], kind: pdfcraft_engine::NewField::Date, name: Some("due".into()) },
+        add_pdf_engine::Edit::AddField { page: 0, rect: [50.0, 40.0, 200.0, 60.0], kind: add_pdf_engine::NewField::Date, name: Some("due".into()) },
     );
     h.run_steps(4);
     click_field(&mut h, "due", 0);
@@ -945,7 +945,7 @@ fn saved_value(files: &ScriptedFiles, path: &std::path::Path, name: &str) -> Vec
 
 /// Step frames until the save has written `path` in `files`, instead of assuming it is there after
 /// a fixed number of frames. The write is whole, so the file appears only when it is complete.
-fn wait_for_file(h: &mut Harness<'static, PdfCraftApp>, files: &ScriptedFiles, path: &std::path::Path) {
+fn wait_for_file(h: &mut Harness<'static, AddPdfApp>, files: &ScriptedFiles, path: &std::path::Path) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
     while files.file(path).is_none() {
         assert!(std::time::Instant::now() < deadline, "the save never wrote {}", path.display());
@@ -962,7 +962,7 @@ fn wait_for_file(h: &mut Harness<'static, PdfCraftApp>, files: &ScriptedFiles, p
 fn scratch(name: &str) -> std::path::PathBuf {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("pdfcraft-forms-{name}-{}-{n}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("add-pdf-forms-{name}-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -1081,13 +1081,13 @@ fn key(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
 }
 
 /// Deliver `events` together, in one frame.
-fn one_frame(h: &mut Harness<'static, PdfCraftApp>, events: Vec<egui::Event>) {
+fn one_frame(h: &mut Harness<'static, AddPdfApp>, events: Vec<egui::Event>) {
     h.input_mut().events.extend(events);
     h.run_steps(1);
 }
 
 /// Type `text` into field `name`, then press ⌘S in the same frame as `last` (more input).
-fn type_then_save_in_one_frame(h: &mut Harness<'static, PdfCraftApp>, name: &str, text: &str, last: egui::Event) {
+fn type_then_save_in_one_frame(h: &mut Harness<'static, AddPdfApp>, name: &str, text: &str, last: egui::Event) {
     click_field(h, name, 0);
     h.event(egui::Event::Text(text.into()));
     h.run_steps(2);
@@ -1178,7 +1178,7 @@ fn pressing_another_text_field_validates_the_refused_value_once() {
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
         let f = doc.form.iter().find(|f| f.name == "note").unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen").center()
+        add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen").center()
     };
     h.hover_at(p);
     h.run_steps(1);
@@ -1263,11 +1263,11 @@ fn buttons_over_text_show_the_pointing_hand_not_the_i_beam() {
         let doc = s.session.get(s.views[0].id).unwrap();
         let at = |name: &str| {
             let f = doc.form.iter().find(|f| f.name == name).unwrap();
-            pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
+            add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
         };
         (at("agree"), at("strength"), at("background"))
     };
-    let cursor_at = |h: &mut Harness<'static, PdfCraftApp>, p: egui::Pos2| {
+    let cursor_at = |h: &mut Harness<'static, AddPdfApp>, p: egui::Pos2| {
         h.hover_at(p);
         h.run_steps(2);
         h.output().platform_output.cursor_icon
@@ -1375,9 +1375,9 @@ fn flattening_while_typing_flattens_the_typed_text() {
     let s = h.state();
     let doc = s.session.get(s.views[0].id).unwrap();
     assert!(doc.form.iter().all(|f| f.name != "name"), "the field is flattened");
-    let mut r = pdfcraft_render::PageRenderer::new(doc.bytes.clone(), Default::default());
+    let mut r = add_pdf_render::PageRenderer::new(doc.bytes.clone(), Default::default());
     let text = r
-        .render(pdfcraft_render::RenderRequest { page: 0, kind: pdfcraft_render::RequestKind::Text, scale: 1.0, ..Default::default() })
+        .render(add_pdf_render::RenderRequest { page: 0, kind: add_pdf_render::RequestKind::Text, scale: 1.0, ..Default::default() })
         .text
         .map(|t| t.plain_text())
         .unwrap_or_default();
@@ -1396,7 +1396,7 @@ mod revert_tests {
         fn new() -> Self {
             static NEXT: AtomicU64 = AtomicU64::new(0);
             for _ in 0..128 {
-                let path = std::env::temp_dir().join(format!("pdfcraft-revert-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+                let path = std::env::temp_dir().join(format!("add-pdf-revert-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
                 match std::fs::create_dir(&path) {
                     Ok(()) => return Self(path),
                     Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -1420,20 +1420,20 @@ mod revert_tests {
         let ctx_h = h.ctx.clone();
         assert!(h.state_mut().apply_edit(
             &ctx_h,
-            pdfcraft_engine::Edit::SetFieldValue { name: "name".into(), value: pdfcraft_engine::FieldValue::Text("Saved original".into()) }
+            add_pdf_engine::Edit::SetFieldValue { name: "name".into(), value: add_pdf_engine::FieldValue::Text("Saved original".into()) }
         ));
         let ctx_h = h.ctx.clone();
         // A document with no file asks where to save: the scripted answer arrives on a later pass.
-        h.state_mut().save_active(&ctx_h, pdfcraft_ui_egui::SaveTarget::InPlace);
+        h.state_mut().save_active(&ctx_h, add_pdf_ui_egui::SaveTarget::InPlace);
         crate::support::wait_until(&mut h, "the save", |s| s.views.first().and_then(|v| s.session.get(v.id)).is_some_and(|d| !d.dirty));
         let saved = files.file(&path).expect("the save wrote the file");
         let ctx_h = h.ctx.clone();
         assert!(h.state_mut().apply_edit(
             &ctx_h,
-            pdfcraft_engine::Edit::SetFieldProps {
+            add_pdf_engine::Edit::SetFieldProps {
                 name: "name".into(),
-                props: Box::new(pdfcraft_engine::FieldProps {
-                    validate: Some(pdfcraft_engine::form_scripts::Validate::Range { min: Some(0.0), max: Some(10.0) }),
+                props: Box::new(add_pdf_engine::FieldProps {
+                    validate: Some(add_pdf_engine::form_scripts::Validate::Range { min: Some(0.0), max: Some(10.0) }),
                     ..Default::default()
                 }),
             }
@@ -1455,12 +1455,12 @@ mod revert_tests {
         assert_eq!(h.state().first_dirty(), None, "Revert discards rejected typing too");
         assert_eq!(value(&h, "name"), ["Saved original"]);
         let ctx_h = h.ctx.clone();
-        assert!(h.state_mut().save_active(&ctx_h, pdfcraft_ui_egui::SaveTarget::InPlace));
+        assert!(h.state_mut().save_active(&ctx_h, add_pdf_ui_egui::SaveTarget::InPlace));
         assert_eq!(saved_value(&files, &path, "name"), ["Saved original"]);
         let bytes = files.file(&path).expect("the save wrote the file");
         assert_eq!(bytes, saved, "later Save cannot resurrect the discarded draft");
-        let mut renderer = pdfcraft_render::PageRenderer::new(std::sync::Arc::new(bytes), Default::default());
-        let output = renderer.render(pdfcraft_render::RenderRequest { page: 0, kind: pdfcraft_render::RequestKind::Text, ..Default::default() });
+        let mut renderer = add_pdf_render::PageRenderer::new(std::sync::Arc::new(bytes), Default::default());
+        let output = renderer.render(add_pdf_render::RenderRequest { page: 0, kind: add_pdf_render::RequestKind::Text, ..Default::default() });
         assert!(output.error.is_none(), "saved appearance is readable: {:?}", output.error);
         assert!(output.text.unwrap().plain_text().contains("Saved original"), "saved AP still draws the original value");
     }
@@ -1470,21 +1470,21 @@ mod revert_tests {
 fn calculated_field_and_script_side_effect_on_another_page_re_render() {
     let mut h = harness();
     let ctx_h = h.ctx.clone();
-    assert!(h.state_mut().apply_edit(&ctx_h, pdfcraft_engine::Edit::InsertBlankPage { at: 1, width: 300.0, height: 400.0 }));
+    assert!(h.state_mut().apply_edit(&ctx_h, add_pdf_engine::Edit::InsertBlankPage { at: 1, width: 300.0, height: 400.0 }));
     let ctx_h = h.ctx.clone();
     assert!(h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::AddField {
+        add_pdf_engine::Edit::AddField {
             page: 1,
             rect: [20.0, 20.0, 100.0, 40.0],
-            kind: pdfcraft_engine::NewField::Text { multiline: false },
+            kind: add_pdf_engine::NewField::Text { multiline: false },
             name: Some("page2_field".into()),
         }
     ));
     let ctx_h = h.ctx.clone();
     assert!(h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::SetFieldScript {
+        add_pdf_engine::Edit::SetFieldScript {
             name: "page2_field".into(),
             event: "calculate".into(),
             script: Some("event.value = 'from_' + getField('name').value;".into()),
@@ -1521,7 +1521,7 @@ fn overlay_clears_after_fresh_tiles_zoom_then_edit_and_rejected_edit() {
     let ctx_h = h.ctx.clone();
     assert!(h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::SetFieldScript { name: "city".into(), event: "validate".into(), script: Some("event.rc = false;".into()) }
+        add_pdf_engine::Edit::SetFieldScript { name: "city".into(), event: "validate".into(), script: Some("event.rc = false;".into()) }
     ));
     click_field(&mut h, "city", 0);
     h.event(egui::Event::Text("BadVal".into()));
@@ -1604,7 +1604,7 @@ fn list_box_clicks_select_directly_and_ctrl_click_toggles_multi() {
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
         let f = doc.form.iter().find(|f| f.name == "ListOne").unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
+        add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
     };
     let zoom_one = r_one.height() / 70.0;
     let p_green = egui::pos2(r_one.center().x, r_one.min.y + 19.0 * zoom_one);
@@ -1622,7 +1622,7 @@ fn list_box_clicks_select_directly_and_ctrl_click_toggles_multi() {
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
         let f = doc.form.iter().find(|f| f.name == "ListMulti").unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
+        add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
     };
     let zoom_multi = r_multi.height() / 70.0;
     let p_tue = egui::pos2(r_multi.center().x, r_multi.min.y + 19.0 * zoom_multi);
@@ -1651,7 +1651,7 @@ fn list_box_clicks_select_directly_and_ctrl_click_toggles_multi() {
 }
 
 /// The selected option positions of `name` (`/I`, or `/V` without a usable one).
-fn selected(h: &Harness<'static, PdfCraftApp>, name: &str) -> Vec<usize> {
+fn selected(h: &Harness<'static, AddPdfApp>, name: &str) -> Vec<usize> {
     let s = h.state();
     s.session.get(s.views[0].id).unwrap().form.iter().find(|f| f.name == name).unwrap().selected.clone()
 }
@@ -1677,7 +1677,7 @@ fn a_list_box_click_picks_one_of_two_options_with_the_same_export_value() {
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
         let f = doc.form.iter().find(|f| f.name == "dup").unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
+        add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
     };
     let zoom = r.height() / 70.0;
     // Row 0 (One-A), then row 1 (One-B): each click changes the selection though /V stays (1).
@@ -1724,7 +1724,7 @@ fn a_click_in_a_twin_list_box_with_options_in_another_order_picks_the_row_clicke
         }
     });
     h.run_steps(4);
-    let twins = |h: &Harness<'static, PdfCraftApp>| -> Vec<Vec<usize>> {
+    let twins = |h: &Harness<'static, AddPdfApp>| -> Vec<Vec<usize>> {
         let s = h.state();
         s.session.get(s.views[0].id).unwrap().form.iter().filter(|f| f.name == "dup").map(|f| f.selected.clone()).collect()
     };
@@ -1732,7 +1732,7 @@ fn a_click_in_a_twin_list_box_with_options_in_another_order_picks_the_row_clicke
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
         let f = doc.form.iter().filter(|f| f.name == "dup").nth(1).unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
+        add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
     };
     let zoom = r.height() / 70.0;
     // Row 0 of the second list box: One-B.
@@ -1778,7 +1778,7 @@ fn a_single_select_list_box_given_two_values_shows_and_takes_one() {
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
         let f = doc.form.iter().find(|f| f.name == "pair").unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
+        add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
     };
     let zoom = r.height() / 70.0;
     // Row 1 (Japan), which /V also named: clicking it makes it the one value.
@@ -1799,7 +1799,7 @@ fn auto_size_form() -> Vec<u8> {
     ])
 }
 
-fn auto_size_harness() -> Harness<'static, PdfCraftApp> {
+fn auto_size_harness() -> Harness<'static, AddPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -1817,15 +1817,15 @@ fn auto_size_harness() -> Harness<'static, PdfCraftApp> {
 
 /// The on-screen size for `text` in the field, and how wide (single-line) or tall (multiline,
 /// wrapped at the box) that text is in the screen font, against the room inside the box (pt).
-fn on_screen_fit(h: &Harness<'static, PdfCraftApp>, name: &str, text: &str) -> (f32, f32, f32) {
+fn on_screen_fit(h: &Harness<'static, AddPdfApp>, name: &str, text: &str) -> (f32, f32, f32) {
     let s = h.state();
     let f = s.session.get(s.views[0].id).unwrap().form.iter().find(|f| f.name == name).unwrap().clone();
     let w = f.widgets[0].clone();
     let painter = egui::Painter::new(h.ctx.clone(), egui::LayerId::background(), egui::Rect::EVERYTHING);
-    let size = pdfcraft_ui_egui::forms_ui::field_text_size(&painter, &f, &w, text);
+    let size = add_pdf_ui_egui::forms_ui::field_text_size(&painter, &f, &w, text);
     let (bw, bh) = ((w.rect[2] - w.rect[0]) as f32 - 6.0, (w.rect[3] - w.rect[1]) as f32 - 6.0);
     let font = egui::FontId::proportional(size);
-    if f.has(pdfcraft_engine::field_flags::MULTILINE) {
+    if f.has(add_pdf_engine::field_flags::MULTILINE) {
         (size, painter.layout(text.to_string(), font, egui::Color32::BLACK, bw).size().y, bh)
     } else {
         (size, painter.layout_no_wrap(text.to_string(), font, egui::Color32::BLACK).size().x, bw)
@@ -1892,20 +1892,20 @@ fn the_field_editor_sizes_auto_size_text_as_the_page_does() {
     let painter = egui::Painter::new(h.ctx.clone(), egui::LayerId::background(), egui::Rect::EVERYTHING);
     let screen = |name: &str, zoom: f32| {
         let f = field(name);
-        pdfcraft_ui_egui::forms_ui::field_screen_font(&painter, &f, &f.widgets[0], "Hi", zoom)
+        add_pdf_ui_egui::forms_ui::field_screen_font(&painter, &f, &f.widgets[0], "Hi", zoom)
     };
     // 100%: 96 screen points per 72 page points.
     let full = 96.0 / 72.0;
 
     let comb = field("comb");
-    let page = pdfcraft_engine::field_comb_auto_text_size(30.0 - 6.0);
+    let page = add_pdf_engine::field_comb_auto_text_size(30.0 - 6.0);
     assert_eq!(page, 12.0);
-    assert_eq!(pdfcraft_ui_egui::forms_ui::field_text_size(&painter, &comb, &comb.widgets[0], ""), 12.0, "a comb field");
+    assert_eq!(add_pdf_ui_egui::forms_ui::field_text_size(&painter, &comb, &comb.widgets[0], ""), 12.0, "a comb field");
     assert_eq!(screen("comb", full), 12.0 * full);
 
     let tall = (100.0 - 6.0) / 1.15;
     assert!((screen("tall", full) - tall as f32 * full).abs() < 0.01, "a 100 pt field at 100%: {}", screen("tall", full));
-    assert_eq!(screen("huge", full), pdfcraft_ui_egui::forms_ui::MAX_SCREEN_FONT, "past the screen-font bound");
+    assert_eq!(screen("huge", full), add_pdf_ui_egui::forms_ui::MAX_SCREEN_FONT, "past the screen-font bound");
     assert_eq!(screen("huge", 0.5), ((400.0 - 6.0) / 1.15) as f32 * 0.5, "below it at 50%");
 }
 
@@ -1949,7 +1949,7 @@ fn guide_fixture() -> Vec<u8> {
 /// that attachment, and not to another open PDF of the same name whose bytes start with it.
 #[test]
 fn a_form_button_opens_only_a_real_pdf_and_returns_to_the_tab_it_opened() {
-    let saved = std::env::temp_dir().join(format!("pdfcraft-fake-{}.pdf", std::process::id()));
+    let saved = std::env::temp_dir().join(format!("add-pdf-fake-{}.pdf", std::process::id()));
     let files = Arc::new(ScriptedFiles::answering([Picked::Paths(vec![saved.clone()])]));
     let host_files = files.clone();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
@@ -1965,7 +1965,7 @@ fn a_form_button_opens_only_a_real_pdf_and_returns_to_the_tab_it_opened() {
         }
     });
     h.run_steps(4);
-    let tabs = |h: &Harness<'static, PdfCraftApp>| h.state().views.len();
+    let tabs = |h: &Harness<'static, AddPdfApp>| h.state().views.len();
     let id = h.state().views[0].id;
     // A text file named .pdf is offered to save, not opened.
     let _ = std::fs::remove_file(&saved);
@@ -2001,7 +2001,7 @@ fn a_form_button_opens_its_attached_instructions_in_a_new_tab() {
         }
     });
     h.run_steps(4);
-    let tabs = |h: &Harness<'static, PdfCraftApp>| {
+    let tabs = |h: &Harness<'static, AddPdfApp>| {
         let s = h.state();
         s.views.iter().filter_map(|v| s.session.get(v.id)).map(|d| d.name.clone()).collect::<Vec<_>>()
     };
@@ -2051,7 +2051,7 @@ fn combo_form() -> Vec<u8> {
     ])
 }
 
-fn combo_harness() -> Harness<'static, PdfCraftApp> {
+fn combo_harness() -> Harness<'static, AddPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -2138,7 +2138,7 @@ fn a_turned_editable_combo_box_places_the_caret_along_its_turned_text() {
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
         let f = doc.form.iter().find(|f| f.name == "fruit").unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
+        add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
     };
     // Near the top the caret goes to the end of the turned text, near the bottom to its start.
     click_at(&mut h, field.left_top() + egui::vec2(3.0, 2.0));
@@ -2184,14 +2184,14 @@ fn a_form_button_shows_and_hides_the_attachments_panel() {
     h.run_steps(2);
     let id = h.state().views[0].id;
     run_button_script(&mut h, id, "size", "app.execMenuItem('ShowHideFileAttachment');");
-    crate::support::wait_until(&mut h, "attachments panel to open", |app| crate::ui::right(app) == Some(pdfcraft_ui_egui::RightPanel::Attachments));
+    crate::support::wait_until(&mut h, "attachments panel to open", |app| crate::ui::right(app) == Some(add_pdf_ui_egui::RightPanel::Attachments));
     // Show/Hide, as its name says: asked again, it closes.
     run_button_script(&mut h, id, "size", "app.execMenuItem('ShowHideFileAttachment');");
     crate::support::wait_until(&mut h, "attachments panel to close", |app| crate::ui::right(app).is_none());
 }
 
 /// Which widgets of field `name` are on (their `/AS` is their on state).
-fn on_widgets(h: &Harness<'static, PdfCraftApp>, name: &str) -> Vec<bool> {
+fn on_widgets(h: &Harness<'static, AddPdfApp>, name: &str) -> Vec<bool> {
     let s = h.state();
     let f = s.session.get(s.views[0].id).unwrap().form.iter().find(|f| f.name == name).unwrap().clone();
     (0..f.widgets.len()).map(|i| f.widget_on(i)).collect()
@@ -2199,7 +2199,7 @@ fn on_widgets(h: &Harness<'static, PdfCraftApp>, name: &str) -> Vec<bool> {
 
 /// Radio groups whose buttons share an on state: `plain` (Radio | NoToggleToOff, on states Yes,
 /// Yes, No), `unison` (the same with RadiosInUnison) and `free` (Radio alone, S and M).
-fn shared_state_radios() -> Harness<'static, PdfCraftApp> {
+fn shared_state_radios() -> Harness<'static, AddPdfApp> {
     let kid = |n: u32, parent: u32, x: u32, state: &str| {
         format!(
             "<< /Type /Annot /Subtype /Widget /Parent {parent} 0 R /AS /Off /Rect [{x} {} {} {}] /P 3 0 R /F 4 /AP << /N << /{state} 5 0 R /Off 5 0 R >> >> >>",
@@ -2307,7 +2307,7 @@ fn a_read_only_radio_button_is_focused_but_not_selected() {
     h.run_steps(6);
     click_field(&mut h, "size", 0);
     assert_eq!(value(&h, "size"), ["S"]);
-    let toast = |h: &Harness<'static, PdfCraftApp>| notice(h);
+    let toast = |h: &Harness<'static, AddPdfApp>| notice(h);
     assert_eq!(toast(&h), None);
     h.key_press(egui::Key::ArrowRight);
     h.run_steps(3);
@@ -2322,7 +2322,7 @@ fn a_read_only_radio_button_is_focused_but_not_selected() {
 }
 
 /// Check box fields of two kids each: `pair` with the on states A and B, `same` with Yes twice.
-fn check_box_kids() -> Harness<'static, PdfCraftApp> {
+fn check_box_kids() -> Harness<'static, AddPdfApp> {
     let kid = |parent: u32, y: u32, x: u32, state: &str| {
         format!(
             "<< /Type /Annot /Subtype /Widget /Parent {parent} 0 R /AS /Off /Rect [{x} {y} {} {}] /P 3 0 R /F 4 /AP << /N << /{state} 5 0 R /Off 5 0 R >> >> >>",
@@ -2388,7 +2388,7 @@ fn clicking_check_box_kids_with_different_on_states() {
 }
 
 /// Click at `p` with `modifiers` held.
-fn click_with(h: &mut Harness<'static, PdfCraftApp>, p: egui::Pos2, modifiers: egui::Modifiers) {
+fn click_with(h: &mut Harness<'static, AddPdfApp>, p: egui::Pos2, modifiers: egui::Modifiers) {
     h.event(egui::Event::ModifiersChanged(modifiers));
     h.hover_at(p);
     h.run_steps(1);
@@ -2401,7 +2401,7 @@ fn click_with(h: &mut Harness<'static, PdfCraftApp>, p: egui::Pos2, modifiers: e
 }
 
 /// A list box opened at 100% zoom on its own page, and its rectangle on screen.
-fn list_box(objects: &[&str], name: &str) -> (Harness<'static, PdfCraftApp>, egui::Rect) {
+fn list_box(objects: &[&str], name: &str) -> (Harness<'static, AddPdfApp>, egui::Rect) {
     let bytes = pdf_from_objects(objects);
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
@@ -2419,7 +2419,7 @@ fn list_box(objects: &[&str], name: &str) -> (Harness<'static, PdfCraftApp>, egu
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
         let f = doc.form.iter().find(|f| f.name == name).unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
+        add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
     };
     (h, r)
 }
@@ -2462,7 +2462,7 @@ fn clicking_the_shown_row_of_a_single_select_list_holding_an_array_writes_one_va
         ],
         "pair",
     );
-    let field = |h: &Harness<'static, PdfCraftApp>| {
+    let field = |h: &Harness<'static, AddPdfApp>| {
         let s = h.state();
         s.session.get(s.views[0].id).unwrap().form.iter().find(|f| f.name == "pair").unwrap().clone()
     };
@@ -2474,11 +2474,11 @@ fn clicking_the_shown_row_of_a_single_select_list_holding_an_array_writes_one_va
 }
 
 /// Where the first widget of field `name` is on screen in the first view.
-fn field_rect(h: &Harness<'static, PdfCraftApp>, name: &str) -> egui::Rect {
+fn field_rect(h: &Harness<'static, AddPdfApp>, name: &str) -> egui::Rect {
     let s = h.state();
     let doc = s.session.get(s.views[0].id).unwrap();
     let f = doc.form.iter().find(|f| f.name == name).unwrap();
-    pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
+    add_pdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen")
 }
 
 /// A drop-down's list opens on the field's left edge and no wider than the field, without
@@ -2497,7 +2497,7 @@ fn a_drop_downs_list_opens_as_wide_as_the_field_without_its_internal_name() {
 }
 
 /// Where `text` is drawn in the last frame, if anywhere.
-fn text_rect(h: &Harness<'static, PdfCraftApp>, text: &str) -> Option<egui::Rect> {
+fn text_rect(h: &Harness<'static, AddPdfApp>, text: &str) -> Option<egui::Rect> {
     /// The rectangle of the text shape in `shape` that reads exactly `text`, searching nested
     /// shape lists.
     fn walk(shape: &egui::Shape, text: &str) -> Option<egui::Rect> {
@@ -2511,14 +2511,14 @@ fn text_rect(h: &Harness<'static, PdfCraftApp>, text: &str) -> Option<egui::Rect
 }
 
 /// Gives the "country" drop-down 30 options, "0000" to "2900", more than its list shows at once.
-fn long_country(h: &mut Harness<'static, PdfCraftApp>) {
+fn long_country(h: &mut Harness<'static, AddPdfApp>) {
     let options: Vec<String> = (0..30).map(|i| format!("{i:02}00")).collect();
     let ctx_h = h.ctx.clone();
     assert!(h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::SetFieldProps {
+        add_pdf_engine::Edit::SetFieldProps {
             name: "country".into(),
-            props: Box::new(pdfcraft_engine::FieldProps { options: Some(options), ..Default::default() }),
+            props: Box::new(add_pdf_engine::FieldProps { options: Some(options), ..Default::default() }),
         }
     ));
     h.run_steps(3);
@@ -2531,9 +2531,9 @@ fn a_drop_downs_list_aligns_its_items_as_the_field_does() {
     let ctx_h = h.ctx.clone();
     assert!(h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::SetFieldProps {
+        add_pdf_engine::Edit::SetFieldProps {
             name: "country".into(),
-            props: Box::new(pdfcraft_engine::FieldProps { quadding: Some(1), ..Default::default() }),
+            props: Box::new(add_pdf_engine::FieldProps { quadding: Some(1), ..Default::default() }),
         }
     ));
     h.run_steps(3);
@@ -2570,15 +2570,15 @@ fn an_auto_sized_drop_downs_list_shows_its_items_at_the_fields_text_size() {
     let ctx_h = h.ctx.clone();
     assert!(h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::SetFieldProps {
+        add_pdf_engine::Edit::SetFieldProps {
             name: "country".into(),
-            props: Box::new(pdfcraft_engine::FieldProps { options: Some(vec!["Canada".into(), long.into()]), ..Default::default() }),
+            props: Box::new(add_pdf_engine::FieldProps { options: Some(vec!["Canada".into(), long.into()]), ..Default::default() }),
         }
     ));
     let ctx_h = h.ctx.clone();
     assert!(h.state_mut().apply_edit(
         &ctx_h,
-        pdfcraft_engine::Edit::SetFieldValue { name: "country".into(), value: pdfcraft_engine::FieldValue::Choice(vec![long.into()]) }
+        add_pdf_engine::Edit::SetFieldValue { name: "country".into(), value: add_pdf_engine::FieldValue::Choice(vec![long.into()]) }
     ));
     h.run_steps(3);
     click_field(&mut h, "country", 0);

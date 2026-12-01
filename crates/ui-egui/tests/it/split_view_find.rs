@@ -2,12 +2,12 @@
 //! and do not share the focus; Find and Close act on the pane in use; and AltGr, which Windows
 //! reports as Ctrl+Alt, does not run ⌘\ while it types a backslash.
 
+use add_pdf_ui_egui::AddPdfApp;
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use pdfcraft_ui_egui::PdfCraftApp;
 
-fn harness() -> Harness<'static, PdfCraftApp> {
+fn harness() -> Harness<'static, AddPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {

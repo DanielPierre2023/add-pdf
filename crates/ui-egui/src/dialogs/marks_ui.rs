@@ -6,6 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
+use add_pdf_engine::{Backdrop, Background, DocId, Edit, FontFamily, HeaderFooter, MarkKind, Watermark};
 use craft::behavior::CanvasTransform;
 use craft::host::queue::{JobQueue, Priority, QueueOptions, QueueOrder};
 use craft::pages::PageRange;
@@ -24,9 +25,8 @@ use craft::ui::runtime::requests::PathKind;
 use craft::ui::style::DataColor;
 use craft::ui::text::TextField;
 use egui::{Color32, CornerRadius, Rect, pos2, vec2};
-use pdfcraft_engine::{Backdrop, Background, DocId, Edit, FontFamily, HeaderFooter, MarkKind, Watermark};
 
-use crate::PdfCraftApp;
+use crate::AddPdfApp;
 
 /// How far a watermark may be moved from the page centre, in points.
 const MAX_OFFSET: f64 = 20_000.0;
@@ -108,7 +108,7 @@ impl BackdropCheck {
 
     /// What the check found on `page` (0-based) of this version of `doc`: `None` until it has
     /// looked, `Some(None)` for a page with no backdrop of its own.
-    pub fn found(&self, doc: &pdfcraft_engine::Document, page: usize) -> Option<Option<Backdrop>> {
+    pub fn found(&self, doc: &add_pdf_engine::Document, page: usize) -> Option<Option<Backdrop>> {
         if self.key != Some((doc.id, doc.edit_generation())) {
             return None;
         }
@@ -132,7 +132,7 @@ impl MarksDraft {
 const LISTED_PAGE_RUNS: usize = 8;
 
 /// After Remove background: the pages (0-based, ascending) whose own white backdrop stays off,
-/// because they changed after the background was added (`pdfcraft_engine::EditNotice`).
+/// because they changed after the background was added (`add_pdf_engine::EditNotice`).
 pub(crate) fn backdrops_left_off_message(pages: &[usize]) -> String {
     pages_phrase(
         pages,
@@ -289,9 +289,9 @@ fn undrawable(kind: MarkKind, d: &MarksDraft) -> Option<char> {
     }
 }
 
-fn mark_file(d: &MarksDraft) -> Option<pdfcraft_engine::MarkFile> {
+fn mark_file(d: &MarksDraft) -> Option<add_pdf_engine::MarkFile> {
     let (name, bytes) = d.file.clone().filter(|_| d.use_file)?;
-    Some(pdfcraft_engine::MarkFile { name, bytes, page: d.file_page.max(1) - 1 })
+    Some(add_pdf_engine::MarkFile { name, bytes, page: d.file_page.max(1) - 1 })
 }
 
 /// The edit the dialog's OK makes.
@@ -307,7 +307,7 @@ pub fn edit(d: &MarksDraft, kind: MarkKind, count: usize, current: usize, select
             Edit::AddWatermark { pages, settings: wm, replace: d.replace, file: mark_file(d) }
         }
         MarkKind::Background => Edit::AddBackground { pages, settings: d.bg.clone(), replace: d.replace, file: mark_file(d) },
-        MarkKind::PrinterMarks => Edit::AddPrinterMarks { pages, settings: pdfcraft_engine::PrinterMarks::default(), replace: d.replace },
+        MarkKind::PrinterMarks => Edit::AddPrinterMarks { pages, settings: add_pdf_engine::PrinterMarks::default(), replace: d.replace },
     }
 }
 
@@ -727,7 +727,7 @@ impl MarksPreview {
 
     /// Takes the finished backdrop batches of this document version, records them, starts the next
     /// batch and returns what the check found among `pages`.
-    fn check_backdrops(&mut self, d: &mut MarksDraft, doc: &pdfcraft_engine::Document, pages: &[usize]) -> BackdropCount {
+    fn check_backdrops(&mut self, d: &mut MarksDraft, doc: &add_pdf_engine::Document, pages: &[usize]) -> BackdropCount {
         let key = (doc.id, doc.edit_generation());
         let mut finished = Vec::new();
         while let Some(done) = self.backdrops.try_recv() {
@@ -745,7 +745,7 @@ impl MarksPreview {
             let job_key = (key.0, key.1, next.clone());
             if !self.backdrops.contains(&job_key) {
                 let source = doc.export_source();
-                self.backdrops.submit(job_key, Priority::VISIBLE, move |_| pdfcraft_engine::export::page_backdrops(&source, &next));
+                self.backdrops.submit(job_key, Priority::VISIBLE, move |_| add_pdf_engine::export::page_backdrops(&source, &next));
             }
         }
         #[cfg(target_arch = "wasm32")]
@@ -756,7 +756,7 @@ impl MarksPreview {
     /// The picture of `page` without the marks of this dialog's kind, for Update: `None` when the
     /// thumbnail already is that (Add, no such marks, the pages can't be prepared, or `page` failed
     /// to render). `near` are the pages a step goes to, rendered ahead.
-    fn unmarked_picture(&mut self, ctx: &egui::Context, doc: &pdfcraft_engine::Document, page: usize, near: &[usize]) -> Option<PreviewState> {
+    fn unmarked_picture(&mut self, ctx: &egui::Context, doc: &add_pdf_engine::Document, page: usize, near: &[usize]) -> Option<PreviewState> {
         let key = (doc.id, doc.edit_generation());
         if self.unmarked.as_ref().map(|u| u.0) != Some(key) {
             self.pictures.clear();
@@ -907,7 +907,7 @@ fn overlay(kind: MarkKind, d: &MarksDraft, size: (f64, f64)) -> SharedOverlay {
     })
 }
 
-impl PdfCraftApp {
+impl AddPdfApp {
     /// Opens the dialog for `kind`: Add, or Update when `replace`. The draft carries over from the
     /// last opening; the preview starts at the current page.
     pub(crate) fn open_marks(&mut self, ctx: &egui::Context, kind: MarkKind, replace: bool) {
@@ -1003,7 +1003,7 @@ impl PdfCraftApp {
         };
         if let Some(request) = colour {
             let key = request.key.clone();
-            self.open_colour_picker(crate::colour_picker::PickerHost::App, request, move |app: &mut PdfCraftApp, _: &egui::Context, colour| {
+            self.open_colour_picker(crate::colour_picker::PickerHost::App, request, move |app: &mut AddPdfApp, _: &egui::Context, colour| {
                 if let Some(dialog) = app.dialogs.get_mut_by_id::<HostedParamDialog>(dialog_id(dialog_key(kind))) {
                     dialog.answer_color(key, colour);
                 }
@@ -1023,7 +1023,7 @@ impl PdfCraftApp {
                 }
             }
             let target = self.pick_target(Some(doc_id));
-            self.pick_file(pick, target, move |app: &mut PdfCraftApp, _: &egui::Context, picked| {
+            self.pick_file(pick, target, move |app: &mut AddPdfApp, _: &egui::Context, picked| {
                 // The file Browse chose, read through the host's file service as every pick is.
                 match app.read_picked(picked).map(|files| files.into_iter().next()) {
                     Ok(Some((name, bytes))) => app.marks_picked(kind, serial, name, bytes),
@@ -1124,7 +1124,7 @@ impl MarksPreview {
     fn unmarked_picture_for(
         &mut self,
         ctx: &egui::Context,
-        doc: &pdfcraft_engine::Document,
+        doc: &add_pdf_engine::Document,
         replace: bool,
         page: usize,
         near: &[usize],
@@ -1136,7 +1136,7 @@ impl MarksPreview {
 /// A backdrop job's key: the document, its revision and the pages.
 type BackdropKey = (DocId, u64, Vec<usize>);
 /// The document's pages without their marks, shared with the jobs that read them.
-type SharedUnmarked = Arc<Mutex<pdfcraft_engine::UnmarkedPages>>;
+type SharedUnmarked = Arc<Mutex<add_pdf_engine::UnmarkedPages>>;
 
 #[cfg(test)]
 mod tests {

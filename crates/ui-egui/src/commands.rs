@@ -1,18 +1,18 @@
-//! What each registered command does in this frontend (`pdfcraft_engine::commands` says
+//! What each registered command does in this frontend (`add_pdf_engine::commands` says
 //! what it is called, where it appears, which key runs it and when it is enabled).
 //!
 //! Menus, keyboard shortcuts, the palette, the tool panels and automation all reach
-//! `PdfCraftApp::execute`: the runtime routes a fired command to [`PdfCraftApp::run_fired`], and
-//! one a key fired while it is disabled to [`PdfCraftApp::run_declined`].
+//! `AddPdfApp::execute`: the runtime routes a fired command to [`AddPdfApp::run_fired`], and
+//! one a key fired while it is disabled to [`AddPdfApp::run_declined`].
 
 pub(crate) mod catalog;
+use add_pdf_engine::Edit;
+use add_pdf_engine::commands::{self, CommandSpec, Shortcut};
 use craft::pages::PageDisplay;
 use craft::theme::ModeChoice;
 use craft::ui::runtime::commands::Fired;
-use pdfcraft_engine::Edit;
-use pdfcraft_engine::commands::{self, CommandSpec, Shortcut};
 
-use crate::{Mode, PdfCraftApp, PropsTab, RightPanel, SaveTarget};
+use crate::{AddPdfApp, Mode, PropsTab, RightPanel, SaveTarget};
 
 /// Chords of the catalog's view commands, for the View menu, tooltips and Help ▸ Keyboard
 /// shortcuts. Keep them in step with the catalog's bindings.
@@ -68,7 +68,7 @@ pub(crate) fn chord_label(ctx: &egui::Context, id: &str) -> Option<String> {
     Some(shortcut_text(shortcut, mac))
 }
 
-impl PdfCraftApp {
+impl AddPdfApp {
     /// Runs a command the runtime fired from a key, a menu row, the palette, a component or
     /// automation. The catalog's app-side handlers come first; every other id is a registered
     /// command and goes through [`Self::execute`].
@@ -194,7 +194,7 @@ impl PdfCraftApp {
                 }
             }
             "home.unpin_tool" => {
-                // PLAN: assumed params `{ "tool": <group id> }` and `PdfCraftApp::unpin_tool(&mut self, &str)` (pdf-chrome-w9).
+                // PLAN: assumed params `{ "tool": <group id> }` and `AddPdfApp::unpin_tool(&mut self, &str)` (pdf-chrome-w9).
                 if let Some(tool) = fired.command.params.get("tool").and_then(|t| t.as_str()) {
                     let tool = tool.to_string();
                     self.unpin_tool(&tool);
@@ -256,8 +256,8 @@ impl PdfCraftApp {
                     self.open_recent(&path);
                 }
             }
-            tool if tool.strip_prefix("tools.").and_then(pdfcraft_engine::catalog::group).is_some() => {
-                if let Some(g) = tool.strip_prefix("tools.").and_then(pdfcraft_engine::catalog::group) {
+            tool if tool.strip_prefix("tools.").and_then(add_pdf_engine::catalog::group).is_some() => {
+                if let Some(g) = tool.strip_prefix("tools.").and_then(add_pdf_engine::catalog::group) {
                     self.select_tool(ctx, g.id);
                 }
             }
@@ -311,7 +311,7 @@ impl PdfCraftApp {
     /// Last-resort guard (app-agents.md rule 13): a command that panics is reported and the app, with its
     /// open documents, keeps running. Edits are applied to a copy, so the document is unchanged.
     pub fn execute(&mut self, ctx: &egui::Context, id: &str) -> bool {
-        let done = match pdfcraft_engine::guard(|| self.execute_unguarded(ctx, id)) {
+        let done = match add_pdf_engine::guard(|| self.execute_unguarded(ctx, id)) {
             Ok(done) => done,
             Err(m) => {
                 // A command stopped part way through closing or replacing a tab must not leave
@@ -338,10 +338,10 @@ impl PdfCraftApp {
             }
             commands::Needs::Marks(k) if self.active.is_some() => {
                 let kind = match k {
-                    pdfcraft_engine::MarkKind::HeaderFooter => tl!("header or footer"),
-                    pdfcraft_engine::MarkKind::Watermark => tl!("watermark"),
-                    pdfcraft_engine::MarkKind::Background => tl!("background"),
-                    pdfcraft_engine::MarkKind::PrinterMarks => tl!("printer marks"),
+                    add_pdf_engine::MarkKind::HeaderFooter => tl!("header or footer"),
+                    add_pdf_engine::MarkKind::Watermark => tl!("watermark"),
+                    add_pdf_engine::MarkKind::Background => tl!("background"),
+                    add_pdf_engine::MarkKind::PrinterMarks => tl!("printer marks"),
                 };
                 crate::i18n::fmt(tl!("This document has no {kind} to change"), &[("kind", kind)])
             }
@@ -426,7 +426,7 @@ impl PdfCraftApp {
                 None => {}
             },
             "file.close_all" => self.close_all(ctx),
-            // PLAN: assumed the dialog openers are `PdfCraftApp` methods named as the sheet gives them (dialogs A-3..A-10), taking no argument unless the sheet names one.
+            // PLAN: assumed the dialog openers are `AddPdfApp` methods named as the sheet gives them (dialogs A-3..A-10), taking no argument unless the sheet names one.
             "file.revert" => self.ask_revert(),
             "file.properties" => self.open_properties(ctx, PropsTab::Description),
             "file.word_count" => self.open_word_count(),
@@ -445,8 +445,8 @@ impl PdfCraftApp {
                     self.notify_tr("Security will be removed when you save");
                 }
             }
-            link if pdfcraft_engine::links::for_command(link).is_some() => {
-                if let Some(l) = pdfcraft_engine::links::for_command(link) {
+            link if add_pdf_engine::links::for_command(link).is_some() => {
+                if let Some(l) = add_pdf_engine::links::for_command(link) {
                     self.open_url(l.url);
                 }
             }
@@ -721,8 +721,8 @@ impl PdfCraftApp {
                             .map(|(page, quads)| {
                                 let style = self.comment_prefs.style(tool);
                                 let author = self.comment_prefs.author.clone();
-                                let shape = pdfcraft_engine::Shape::TextMarkup { kind, quads };
-                                Edit::AddAnnotation(pdfcraft_engine::NewAnnotation { page, shape, style, contents: String::new(), author })
+                                let shape = add_pdf_engine::Shape::TextMarkup { kind, quads };
+                                Edit::AddAnnotation(add_pdf_engine::NewAnnotation { page, shape, style, contents: String::new(), author })
                             })
                             .collect();
                         if let Some(edit) = self.views[i].selection_marks_edit(edits, head) {
@@ -741,7 +741,7 @@ impl PdfCraftApp {
             | "edit.header_footer.update"
             | "edit.watermark.update"
             | "edit.background.update" => {
-                use pdfcraft_engine::MarkKind as K;
+                use add_pdf_engine::MarkKind as K;
                 let kind = if id.starts_with("edit.header_footer") {
                     K::HeaderFooter
                 } else if id.starts_with("edit.watermark") {
@@ -758,11 +758,11 @@ impl PdfCraftApp {
                     self.marks_draft.hf.text[5] = "<<Bates Number#6#1##>>".into();
                 }
                 self.marks_draft.focused_box = 5;
-                self.open_marks(ctx, pdfcraft_engine::MarkKind::HeaderFooter, false);
+                self.open_marks(ctx, add_pdf_engine::MarkKind::HeaderFooter, false);
             }
             "prepress.marks" => self.open_printer_marks(ctx),
             "edit.header_footer.remove" | "edit.watermark.remove" | "edit.background.remove" | "prepress.marks.remove" => {
-                use pdfcraft_engine::MarkKind as K;
+                use add_pdf_engine::MarkKind as K;
                 let kind = match id {
                     "edit.header_footer.remove" => K::HeaderFooter,
                     "edit.watermark.remove" => K::Watermark,
@@ -834,10 +834,10 @@ impl PdfCraftApp {
                     }
                 }
             }
-            "export.docx" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Docx),
-            "export.pptx" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Pptx),
-            "export.html" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Html),
-            "export.rtf" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Rtf),
+            "export.docx" => self.export_office_dialog(ctx, add_pdf_engine::compare::OfficeFormat::Docx),
+            "export.pptx" => self.export_office_dialog(ctx, add_pdf_engine::compare::OfficeFormat::Pptx),
+            "export.html" => self.export_office_dialog(ctx, add_pdf_engine::compare::OfficeFormat::Html),
+            "export.rtf" => self.export_office_dialog(ctx, add_pdf_engine::compare::OfficeFormat::Rtf),
             "ocr.enhance_camera" => {
                 // The corners start on the document's edges when they can be found, else
                 // inset on the current page (camera_ui::page_input).
@@ -885,9 +885,9 @@ impl PdfCraftApp {
             }
             "form.tab_order.row" | "form.tab_order.column" | "form.tab_order.structure" => {
                 let order = match id {
-                    "form.tab_order.row" => pdfcraft_engine::TabOrder::Row,
-                    "form.tab_order.column" => pdfcraft_engine::TabOrder::Column,
-                    _ => pdfcraft_engine::TabOrder::Structure,
+                    "form.tab_order.row" => add_pdf_engine::TabOrder::Row,
+                    "form.tab_order.column" => add_pdf_engine::TabOrder::Column,
+                    _ => add_pdf_engine::TabOrder::Structure,
                 };
                 let n = active.and_then(|i| self.session.get(self.views[i].id)).map_or(0, |d| d.info.pages.len());
                 self.apply_edit(ctx, Edit::SetTabOrder { pages: (0..n).collect(), order });
@@ -964,12 +964,12 @@ impl PdfCraftApp {
         match id {
             "a11y.check" => self.start_accessibility_check(ctx),
             "a11y.find_untagged" => self.find_untagged_content(),
-            // PLAN: assumed `js_dialogs::{open_console, open_document_scripts}(&mut PdfCraftApp)` at `crate::js_dialogs` (pdf-forms-w17); the latter starts a fresh draft.
+            // PLAN: assumed `js_dialogs::{open_console, open_document_scripts}(&mut AddPdfApp)` at `crate::js_dialogs` (pdf-forms-w17); the latter starts a fresh draft.
             "tools.js_console" => crate::js_dialogs::open_console(self),
             "tools.document_js" => crate::js_dialogs::open_document_scripts(self),
             "a11y.report" => self.show_accessibility_report(),
             "a11y.autotag" => {
-                if self.apply_edit(ctx, pdfcraft_engine::Edit::AutoTagText) {
+                if self.apply_edit(ctx, add_pdf_engine::Edit::AutoTagText) {
                     self.choose_right_panel(Some(RightPanel::Tags));
                 }
             }

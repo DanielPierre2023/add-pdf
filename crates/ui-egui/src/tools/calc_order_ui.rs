@@ -13,6 +13,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use add_pdf_cos::ObjRef;
+use add_pdf_engine::form_scripts::{CalcOp, Calculate, format_value};
+use add_pdf_engine::{CalculatedField, CalculationIssue, CalculationOrder, Edit, FormField, FormFieldKind};
+use add_pdf_render::DocInfo;
 use craft::behavior::item_source::keyed;
 use craft::behavior::kurbo::{CubicBez, ParamCurve as _, Point};
 use craft::behavior::selection::Selection;
@@ -31,13 +35,9 @@ use craft::ui::notices::{Notice, NoticeAction};
 use craft::ui::primitives::{HAlign, IconSpec, PaintShape, StrokeWidth, TextRun};
 use craft::ui::style::{ComponentStyle, StyleColor, StyleCx};
 use egui::{CornerRadius, Pos2, Rect, Response, Vec2, pos2, vec2};
-use pdfcraft_cos::ObjRef;
-use pdfcraft_engine::form_scripts::{CalcOp, Calculate, format_value};
-use pdfcraft_engine::{CalculatedField, CalculationIssue, CalculationOrder, Edit, FormField, FormFieldKind};
-use pdfcraft_render::DocInfo;
 
 use crate::canvas::PageXform;
-use crate::{LeftPanel, PdfCraftApp};
+use crate::{AddPdfApp, LeftPanel};
 
 /// The command the panel's Back button runs: it returns to Prepare a form.
 const BACK: &str = "form.calculation_order.back";
@@ -151,7 +151,7 @@ impl Focus {
 }
 
 impl CalcOrderView {
-    fn listed(&mut self, doc: &pdfcraft_engine::Document) -> Arc<Listed> {
+    fn listed(&mut self, doc: &add_pdf_engine::Document) -> Arc<Listed> {
         let generation = doc.edit_generation();
         if let Some(listed) = self.current(generation) {
             return listed;
@@ -590,7 +590,7 @@ pub(crate) fn header(ui: &mut egui::Ui) -> Option<&'static str> {
 }
 
 /// The Calculation order page's body: the notices, the order and the links switch.
-pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+pub(crate) fn panel(app: &mut AddPdfApp, ui: &mut egui::Ui) {
     let Some((index, id)) = app.active_ids() else {
         Text::new(tl!("Open a document first")).shade(Shade::Muted).show(ui);
         return;
