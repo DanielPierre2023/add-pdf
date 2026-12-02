@@ -4,13 +4,13 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use add_pdf_engine::{DocId, Session};
+use add_pdf_render::DocInfo;
+use add_pdf_render::{PRINT_TAG, PageRenderer, RenderConfig, RenderRequest, RenderWarning, RequestKind, Tile};
 use craft::behavior::kurbo::Size;
 use craft::pages::ui::{PageRevision, PageSource};
 use craft::ui::primitives::textures::{LoadFailure, LoadedPicture, Revision, ThumbRender, ThumbRequest, ThumbSource};
 use egui::{Color32, ColorImage, Rect};
-use pdfcraft_engine::{DocId, Session};
-use pdfcraft_render::DocInfo;
-use pdfcraft_render::{PRINT_TAG, PageRenderer, RenderConfig, RenderRequest, RenderWarning, RequestKind, Tile};
 
 use super::cache::{grayscale, texture_image};
 
@@ -277,12 +277,12 @@ fn turned(image: ColorImage, rotation: u16) -> ColorImage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::PdfCraftApp;
+    use crate::AddPdfApp;
     use craft::host::{AppInfo, Host, ManualJobs, Wake};
     use egui_kittest::Harness;
 
     /// Runs frames and the queued jobs until every picture has landed.
-    fn settle(h: &mut Harness<'static, PdfCraftApp>, jobs: &ManualJobs) {
+    fn settle(h: &mut Harness<'static, AddPdfApp>, jobs: &ManualJobs) {
         for _ in 0..40 {
             h.run_steps(1);
             if jobs.run_all() == 0 && !h.state().render_pending() {
@@ -299,9 +299,9 @@ mod tests {
         let jobs = Arc::new(ManualJobs::new());
         let queue = jobs.clone();
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
-            crate::PdfCraftApp::install_runtime(&cc.egui_ctx);
+            crate::AddPdfApp::install_runtime(&cc.egui_ctx);
             {
-                let host = Host::builder(AppInfo { id: "pdfcraft", name: "PdfCraft", version: "0" }).jobs(queue.clone()).build();
+                let host = Host::builder(AppInfo { id: "add-pdf", name: "ADD PDF", version: "0" }).jobs(queue.clone()).build();
                 let services = crate::AppServices::new(
                     Wake::none(),
                     craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new()),
@@ -310,7 +310,7 @@ mod tests {
                     craft::platform::open::FileIntake::new(Wake::none()).0,
                     craft::platform::watch::FileWatch::new(Wake::none()).inline(),
                 );
-                let mut app = PdfCraftApp::with_host(Arc::new(host), services);
+                let mut app = AddPdfApp::with_host(Arc::new(host), services);
                 let blank = app.session.create_blank(200.0, 300.0, 3).expect("a blank document");
                 app.open_bytes(&egui::Context::default(), "three.pdf", None, blank.as_ref().clone()).expect("opens");
                 app

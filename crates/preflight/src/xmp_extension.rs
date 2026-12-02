@@ -24,8 +24,8 @@
 //! (`pdfaSchema:schema` and the `description` entries) are Text and may be empty.
 
 use crate::xmp::NsScope;
+use add_pdf_cos::ObjRef;
 use craft_xml::El;
-use pdfcraft_cos::ObjRef;
 
 const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const EXTENSION: &str = "http://www.aiim.org/pdfa/ns/extension/";

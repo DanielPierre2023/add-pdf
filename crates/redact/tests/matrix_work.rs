@@ -6,10 +6,10 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use pdfcraft_annot::{Meta, NewAnnotation, Shape, Style, add_annotation, rect_quad};
-use pdfcraft_cos::Document;
-use pdfcraft_redact::apply;
-use pdfcraft_testkit::{Pdf, stream_obj};
+use add_pdf_annot::{Meta, NewAnnotation, Shape, Style, add_annotation, rect_quad};
+use add_pdf_cos::Document;
+use add_pdf_redact::apply;
+use add_pdf_testkit::{Pdf, stream_obj};
 
 /// One page drawing a form `draws` times under a mark, the form's `/Matrix` an array of `entries`
 /// zeros, written in its dictionary or, `by_reference`, as object 6.

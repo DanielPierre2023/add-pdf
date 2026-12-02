@@ -584,9 +584,9 @@ pub(super) fn selection_bar(
             let Some(kind) = tool.markup() else { return false };
             session.clear_selection();
             let edits = marks.into_iter().map(|(page, quads)| {
-                Edit::AddAnnotation(pdfcraft_engine::NewAnnotation {
+                Edit::AddAnnotation(add_pdf_engine::NewAnnotation {
                     page,
-                    shape: pdfcraft_engine::Shape::TextMarkup { kind, quads },
+                    shape: add_pdf_engine::Shape::TextMarkup { kind, quads },
                     style: prefs.style(tool),
                     contents: String::new(),
                     author: prefs.author.clone(),

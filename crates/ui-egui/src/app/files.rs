@@ -1,4 +1,4 @@
-use super::{DocId, DocView, LeftPanel, Mode, PasswordPrompt, PdfCraftApp, RecentFile, RightPanel, UnlockPrompt, canvas, i18n};
+use super::{AddPdfApp, DocId, DocView, LeftPanel, Mode, PasswordPrompt, RecentFile, RightPanel, UnlockPrompt, canvas, i18n};
 #[cfg(not(target_arch = "wasm32"))]
 use super::{OpenOutcome, OpenRequest, PendingOpen, open_worker};
 use craft::docpath::names::safe_file_name;
@@ -16,7 +16,7 @@ fn asks_for_password(kind: &open_worker::ResultKind) -> bool {
     matches!(
         kind,
         open_worker::ResultKind::Prepared { result, .. }
-            if matches!(**result, Err(pdfcraft_render::OpenError::NeedsPassword | pdfcraft_render::OpenError::WrongPassword))
+            if matches!(**result, Err(add_pdf_render::OpenError::NeedsPassword | add_pdf_render::OpenError::WrongPassword))
     )
 }
 
@@ -25,7 +25,7 @@ pub(crate) fn same_file(open: &str, path: &str) -> bool {
     craft::platform::open::same_file(std::path::Path::new(open), std::path::Path::new(path), None)
 }
 
-impl PdfCraftApp {
+impl AddPdfApp {
     /// Shows `panel` as the right panel, or closes the one showing for `None`.
     pub(crate) fn set_right(&mut self, panel: Option<RightPanel>) {
         use crate::side_panels::{PanelId, set_panel_visible};
@@ -43,8 +43,8 @@ impl PdfCraftApp {
     /// page and the place on it (Document Properties ▸ Initial View, `/OpenAction`). With Always
     /// use my default zoom and page layout on, the layout and magnification stay at the defaults
     /// the view opened with, and the view goes to the opening page's top.
-    fn apply_initial_view(&mut self, index: usize, v: &pdfcraft_engine::InitialView) {
-        use pdfcraft_engine::{InitialLayout as L, Magnification as M, Navigation as N};
+    fn apply_initial_view(&mut self, index: usize, v: &add_pdf_engine::InitialView) {
+        use add_pdf_engine::{InitialLayout as L, Magnification as M, Navigation as N};
         let pages = self.session.get(self.views[index].id).map_or(0, |d| d.info.pages.len());
         // A right panel the user closed stays closed, whatever the document asks for (#2884).
         // A document that asks for full screen gets the panel it names for outside it
@@ -150,7 +150,7 @@ impl PdfCraftApp {
             input: request.input,
             // A named destination is looked up with the document, so the tab opens at it.
             named: match &request.after_open {
-                Some(pdfcraft_render::RemoteDestination::Named(name)) => Some(name.clone()),
+                Some(add_pdf_render::RemoteDestination::Named(name)) => Some(name.clone()),
                 _ => None,
             },
         };
@@ -272,7 +272,7 @@ impl PdfCraftApp {
                         match (pending.after_open, named) {
                             // The open looked the name up with the document; a later request for another place
                             // replaced it, and that one is shown as asked.
-                            (Some(pdfcraft_render::RemoteDestination::Named(name)), Some((looked_up, found))) if looked_up == name => {
+                            (Some(add_pdf_render::RemoteDestination::Named(name)), Some((looked_up, found))) if looked_up == name => {
                                 self.apply_looked_up_destination(name, found);
                             }
                             (Some(destination), _) => self.apply_remote_destination(destination),
@@ -293,9 +293,9 @@ impl PdfCraftApp {
                     }
                     Err(error) => self.notify_fmt("Couldn't open {name}: {e}", &[("name", &pending.name), ("e", &error)]),
                 },
-                Err(error @ (pdfcraft_render::OpenError::NeedsPassword | pdfcraft_render::OpenError::WrongPassword)) => {
+                Err(error @ (add_pdf_render::OpenError::NeedsPassword | add_pdf_render::OpenError::WrongPassword)) => {
                     let password_error =
-                        matches!(error, pdfcraft_render::OpenError::WrongPassword).then(|| "Incorrect password. Try again.".to_string());
+                        matches!(error, add_pdf_render::OpenError::WrongPassword).then(|| "Incorrect password. Try again.".to_string());
                     self.password_prompt = Some(PasswordPrompt {
                         name: pending.name,
                         path: pending.path,
@@ -325,7 +325,7 @@ impl PdfCraftApp {
         password: Option<&str>,
         activate: bool,
     ) -> Result<(), String> {
-        use pdfcraft_render::OpenError;
+        use add_pdf_render::OpenError;
         // A new document opens with the remembered Highlight fields, which its scripts read; the
         // session keeps the document in front's.
         let context = self.session.open_context().with_highlight(self.highlight_fields);
@@ -364,7 +364,7 @@ impl PdfCraftApp {
         name: &str,
         path: Option<String>,
         size: usize,
-        prepared: pdfcraft_engine::PreparedDocument,
+        prepared: add_pdf_engine::PreparedDocument,
         activate: bool,
     ) -> Result<DocId, String> {
         let id = self.session.commit_open(prepared);
@@ -389,8 +389,8 @@ impl PdfCraftApp {
         // name-tree key, which an edit meanwhile can't shift as it can an index.
         let portfolio_initial =
             doc.info.portfolio.as_ref().and_then(|p| p.initial).and_then(|i| doc.info.attachments.get(i)).and_then(|a| match &a.source {
-                pdfcraft_render::AttachmentSource::Document { key } => Some(key.clone()),
-                pdfcraft_render::AttachmentSource::Annotation { .. } => None,
+                add_pdf_render::AttachmentSource::Document { key } => Some(key.clone()),
+                add_pdf_render::AttachmentSource::Annotation { .. } => None,
             });
         let opens_with = if activate && self.right().is_none() && !self.right_panel_closed && opening_mode != Mode::Read {
             if !doc.info.annotations.is_empty() {
@@ -512,8 +512,8 @@ impl PdfCraftApp {
                 return;
             }
         };
-        let mime = pdfcraft_engine::mime_for_name(&name).map(str::to_string);
-        if self.apply_edit(ctx, pdfcraft_engine::Edit::AddAttachment { name, bytes, description: None, mime }) {
+        let mime = add_pdf_engine::mime_for_name(&name).map(str::to_string);
+        if self.apply_edit(ctx, add_pdf_engine::Edit::AddAttachment { name, bytes, description: None, mime }) {
             self.set_right(Some(RightPanel::Attachments));
         }
     }
@@ -524,7 +524,7 @@ impl PdfCraftApp {
     pub fn attachment_action(&mut self, ctx: &egui::Context, doc: DocId, index: usize, open: bool) {
         let Some(d) = self.session.get(doc) else { return };
         let Some(att) = d.info.attachments.get(index).cloned() else { return };
-        let data = pdfcraft_render::attachment_data(&d.bytes, d.password.as_deref(), &att);
+        let data = add_pdf_render::attachment_data(&d.bytes, d.password.as_deref(), &att);
         #[cfg(not(target_arch = "wasm32"))]
         let source = d.path.clone();
         match (data, open) {
@@ -560,7 +560,7 @@ impl PdfCraftApp {
                             // Windows: the file keeps the document's Mark-of-the-Web (#3990). Best
                             // effort: a volume without alternate data streams can't carry it.
                             if !taken_by_host {
-                                let _ = pdfcraft_platform::zone::mark_from(&path, source.as_deref().map(std::path::Path::new));
+                                let _ = add_pdf_platform::zone::mark_from(&path, source.as_deref().map(std::path::Path::new));
                             }
                             app.notify_fmt("Saved {name}", &[("name", &path.display().to_string())])
                         }
@@ -618,7 +618,7 @@ impl PdfCraftApp {
     /// The document is a portfolio whose tab shows its file list: one that doesn't keep the
     /// list hidden (`/View /H`).
     fn lists_files(&self, id: DocId) -> bool {
-        self.session.get(id).and_then(|d| d.info.portfolio.as_ref()).is_some_and(|p| p.view != pdfcraft_render::PortfolioView::Hidden)
+        self.session.get(id).and_then(|d| d.info.portfolio.as_ref()).is_some_and(|p| p.view != add_pdf_render::PortfolioView::Hidden)
     }
 
     /// Show portfolio `id`'s file list in place of `before`, the panel given back when its tab
@@ -637,7 +637,7 @@ impl PdfCraftApp {
             .info
             .attachments
             .iter()
-            .position(|a| matches!(&a.source, pdfcraft_render::AttachmentSource::Document { key: k } if k == key))
+            .position(|a| matches!(&a.source, add_pdf_render::AttachmentSource::Document { key: k } if k == key))
     }
 
     /// Open portfolio `doc`'s attachment `index` in a tab of its own when its bytes are a PDF,
@@ -645,8 +645,8 @@ impl PdfCraftApp {
     fn open_portfolio_initial(&mut self, ctx: &egui::Context, doc: DocId, index: usize) {
         let Some(d) = self.session.get(doc) else { return };
         let Some(att) = d.info.attachments.get(index).cloned() else { return };
-        let Ok(bytes) = pdfcraft_render::attachment_data(&d.bytes, d.password.as_deref(), &att) else { return };
-        if pdfcraft_engine::source_kind(&att.name, &bytes) != Some(pdfcraft_engine::SourceKind::Pdf) {
+        let Ok(bytes) = add_pdf_render::attachment_data(&d.bytes, d.password.as_deref(), &att) else { return };
+        if add_pdf_engine::source_kind(&att.name, &bytes) != Some(add_pdf_engine::SourceKind::Pdf) {
             return;
         }
         if let Err(e) = self.open_bytes(ctx, &safe_file_name(&att.name, "attachment"), None, bytes) {
@@ -672,7 +672,7 @@ impl PdfCraftApp {
 
     /// [`Self::attachment_action`] for the file of the attachment comment at (page, index).
     pub fn comment_attachment_action(&mut self, ctx: &egui::Context, doc: DocId, page: usize, index: usize, open: bool) {
-        let source = pdfcraft_render::AttachmentSource::Annotation { page, index };
+        let source = add_pdf_render::AttachmentSource::Annotation { page, index };
         // The menus offer the items only for a listed file, so a miss is a comment gone since.
         if let Some(i) = self.session.get(doc).and_then(|d| d.info.attachments.iter().position(|a| a.source == source)) {
             self.attachment_action(ctx, doc, i, open);
@@ -803,7 +803,7 @@ impl PdfCraftApp {
                 }
                 _ => self.notify_tr("Restrictions lifted"),
             },
-            Err(pdfcraft_engine::EditError::WrongPassword) => {
+            Err(add_pdf_engine::EditError::WrongPassword) => {
                 p.error = Some("Incorrect password. Try again.".to_string());
                 self.unlock_prompt = Some(p);
             }
@@ -852,7 +852,7 @@ impl PdfCraftApp {
     fn open_path_request(&mut self, path: &str, then: Option<&'static str>, display_override: Option<(canvas::PageDisplay, bool)>) -> OpenOutcome {
         // `manual.pdf#nameddest=Intro`, as a help system starts a PDF reader (#3425): the file,
         // shown at that destination once open. A path that names a file is never split.
-        match pdfcraft_engine::open_parameters::split(path, |p| std::path::Path::new(p).is_file()) {
+        match add_pdf_engine::open_parameters::split(path, |p| std::path::Path::new(p).is_file()) {
             Some((file, destination)) => self.open_file_request(&file, Some(destination), then, display_override),
             None => self.open_file_request(path, None, then, display_override),
         }
@@ -864,7 +864,7 @@ impl PdfCraftApp {
     fn open_file_request(
         &mut self,
         path: &str,
-        after_open: Option<pdfcraft_render::RemoteDestination>,
+        after_open: Option<add_pdf_render::RemoteDestination>,
         then: Option<&'static str>,
         display_override: Option<(canvas::PageDisplay, bool)>,
     ) -> OpenOutcome {
@@ -933,7 +933,7 @@ impl PdfCraftApp {
 
     /// Reopen `path` from the last session: shown at `place` once open, and brought to the front only when `front`.
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn reopen_path(&mut self, path: &str, place: pdfcraft_render::RemoteDestination, front: bool) {
+    pub(crate) fn reopen_path(&mut self, path: &str, place: add_pdf_render::RemoteDestination, front: bool) {
         if !matches!(self.open_file_request(path, Some(place), None, None), OpenOutcome::Pending) {
             return;
         }
@@ -982,10 +982,10 @@ impl PdfCraftApp {
     /// No "All files" in the browser or on macOS, whose panel merges every type into one list
     /// rather than offering a choice.
     pub(crate) fn open_filters() -> Vec<FileFilter> {
-        let mut filters = vec![FileFilter::new("PDF", &["pdf"]), FileFilter::new(tl!("Images").to_string(), &pdfcraft_engine::IMAGE_EXTENSIONS)];
+        let mut filters = vec![FileFilter::new("PDF", &["pdf"]), FileFilter::new(tl!("Images").to_string(), &add_pdf_engine::IMAGE_EXTENSIONS)];
         #[cfg(not(target_arch = "wasm32"))]
-        filters.push(FileFilter::new(tl!("Office documents").to_string(), pdfcraft_engine::OFFICE_EXTENSIONS));
-        filters.push(FileFilter::new(tl!("Text").to_string(), &pdfcraft_engine::TEXT_EXTENSIONS));
+        filters.push(FileFilter::new(tl!("Office documents").to_string(), add_pdf_engine::OFFICE_EXTENSIONS));
+        filters.push(FileFilter::new(tl!("Text").to_string(), &add_pdf_engine::TEXT_EXTENSIONS));
         #[cfg(not(any(target_arch = "wasm32", target_os = "macos")))]
         filters.push(FileFilter::new(tl!("All files").to_string(), &["*"]));
         filters

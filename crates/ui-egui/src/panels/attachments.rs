@@ -11,7 +11,7 @@ use craft::ui::primitives::IconSpec;
 
 use super::right::PanelResult;
 use super::{empty_state, human_size};
-use crate::PdfCraftApp;
+use crate::AddPdfApp;
 
 const SAVE: TrailingPart = TrailingPart::new(0);
 const OPEN: TrailingPart = TrailingPart::new(1);
@@ -43,12 +43,12 @@ impl DisplayOrder<usize> for Attached {
 impl ItemSource<usize> for Attached {}
 
 /// Whether an attachment is a PDF by its name; whether its bytes are is decided where it opens.
-fn is_pdf(a: &pdfcraft_render::Attachment) -> bool {
+fn is_pdf(a: &add_pdf_render::Attachment) -> bool {
     a.name.to_lowercase().ends_with(".pdf")
 }
 
 /// Show the Attachments panel for the active document.
-pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui, cx: &mut BodyCx<'_>) -> PanelResult {
+pub(crate) fn show(app: &mut AddPdfApp, ui: &mut egui::Ui, cx: &mut BodyCx<'_>) -> PanelResult {
     let mut result = PanelResult::default();
     let Some((_, id)) = app.active_ids() else { return result };
     let Some(doc) = app.session.get(id) else { return result };
@@ -62,13 +62,13 @@ pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui, cx: &mut BodyCx<'_>
         return result;
     }
     // Only an attachment of the document itself can be deleted here.
-    let deletable = |a: &pdfcraft_render::Attachment| match &a.source {
-        pdfcraft_render::AttachmentSource::Document { key } if attachable => Some(key.clone()),
+    let deletable = |a: &add_pdf_render::Attachment| match &a.source {
+        add_pdf_render::AttachmentSource::Document { key } if attachable => Some(key.clone()),
         _ => None,
     };
-    let detail = |a: &pdfcraft_render::Attachment| {
+    let detail = |a: &add_pdf_render::Attachment| {
         let mut parts = vec![a.size.map(human_size).unwrap_or_default()];
-        if let pdfcraft_render::AttachmentSource::Annotation { page, .. } = a.source {
+        if let add_pdf_render::AttachmentSource::Annotation { page, .. } = a.source {
             parts.push(crate::i18n::fmt(tl!("on page {label}"), &[("label", info.pages.get(page).map(|p| p.label.as_str()).unwrap_or("?"))]));
         }
         if let Some(d) = &a.description {
@@ -96,7 +96,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui, cx: &mut BodyCx<'_>
         },
     );
     // A double click opens a PDF in a new tab, as Acrobat opens an attachment; any other file is saved,
-    // since PdfCraft opens only PDFs.
+    // since ADD PDF opens only PDFs.
     // The row the open context menu belongs to lives in the panel body's memory, not in egui's temp data.
     let menu_slot = cx.id.with("attachment-menu-row");
     for event in &out.events {
@@ -115,7 +115,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui, cx: &mut BodyCx<'_>
                 } else if *part == DELETE
                     && let Some(key) = deletable(a)
                 {
-                    result.edit = Some(pdfcraft_engine::Edit::DeleteAttachment { key });
+                    result.edit = Some(add_pdf_engine::Edit::DeleteAttachment { key });
                 }
             }
             CollectionEvent::ContextMenu(request) => {
@@ -149,7 +149,7 @@ pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui, cx: &mut BodyCx<'_>
             }
             Some(MENU_DELETE) => {
                 if let Some(key) = key {
-                    result.edit = Some(pdfcraft_engine::Edit::DeleteAttachment { key });
+                    result.edit = Some(add_pdf_engine::Edit::DeleteAttachment { key });
                 }
             }
             _ => {}

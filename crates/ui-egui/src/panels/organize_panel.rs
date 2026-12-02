@@ -8,6 +8,7 @@
 //! The page actions queue on the view (`pending_edit`, `pending_action`) exactly as the grid's
 //! toolbar did, so they run, refuse and undo the same way.
 
+use add_pdf_engine::Edit;
 use craft::behavior::{IconId, Selection};
 use craft::pages::ui::PageRangeField;
 use craft::ui::buttons::IconButton;
@@ -17,14 +18,13 @@ use craft::ui::layout_components::Row;
 use craft::ui::list::{List, ListRow, RowInk};
 use craft::ui::menu::Menu;
 use craft::ui::primitives::IconSpec;
-use pdfcraft_engine::Edit;
 
 use super::tools::{Rows, caption_row};
 use crate::canvas::ViewAction;
-use crate::{LeftPanel, PdfCraftApp};
+use crate::{AddPdfApp, LeftPanel};
 
 /// Whether the left panel is Organize pages: the tool is chosen, or the active view shows the grid.
-pub(crate) fn showing(app: &PdfCraftApp) -> bool {
+pub(crate) fn showing(app: &AddPdfApp) -> bool {
     app.left == LeftPanel::Tool("organize") || app.active.and_then(|i| app.views.get(i)).is_some_and(|v| v.organize)
 }
 
@@ -55,7 +55,7 @@ enum Line {
         act: Option<Act>,
         /// Whether the row works now: needs page assembly allowed.
         enabled: bool,
-        /// Not in PdfCraft yet: shown dimmed, as Acrobat lists it, and says it is planned when hovered.
+        /// Not in ADD PDF yet: shown dimmed, as Acrobat lists it, and says it is planned when hovered.
         later: bool,
         /// Starts a group: room above it.
         space: bool,
@@ -63,8 +63,8 @@ enum Line {
 }
 
 /// The menu of the page range field: pages by kind.
-fn page_menu(info: &pdfcraft_render::DocInfo, n: usize) -> Vec<Entry<Vec<usize>>> {
-    use pdfcraft_engine::{PageOrientation as O, PageParity as P, filter_pages};
+fn page_menu(info: &add_pdf_render::DocInfo, n: usize) -> Vec<Entry<Vec<usize>>> {
+    use add_pdf_engine::{PageOrientation as O, PageParity as P, filter_pages};
     let all: Vec<usize> = (0..n).collect();
     let mut entries: Vec<Entry<Vec<usize>>> = [
         ("All pages", P::Both, O::Both),
@@ -83,7 +83,7 @@ fn page_menu(info: &pdfcraft_render::DocInfo, n: usize) -> Vec<Entry<Vec<usize>>
 /// The Organize pages body. Its Back (`tools.all`) and Close belong to the dock's group header.
 // PLAN: the panel's own Close (it also closed the page grid and went back to the workspace's panel) is now the
 // dock's Close; pdf-chrome-w13's group header owns closing the grid with it.
-pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+pub(crate) fn panel(app: &mut AddPdfApp, ui: &mut egui::Ui) {
     let Some((index, id)) = app.active_ids() else { return };
     let Some(doc) = app.session.get(id) else { return };
     let info = &doc.info;

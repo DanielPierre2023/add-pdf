@@ -18,8 +18,8 @@ current view; the per-document toggle does not change the preference for future 
 Desktop launch options:
 
 ```sh
-pdfcraft --layout continuous --page-gaps off document.pdf
-pdfcraft --default-page-gaps off
+add-pdf --layout continuous --page-gaps off document.pdf
+add-pdf --default-page-gaps off
 ```
 
 The opt-in UI control channel accepts `set key=page-gaps value=off` for the active document

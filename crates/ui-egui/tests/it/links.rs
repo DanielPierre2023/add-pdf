@@ -1,11 +1,11 @@
-//! Community links: the About dialog shows the credits, and the home screen's community card
+//! Project links: the About dialog shows the credits, and the home screen's community card
 //! closes for the run.
 
+use add_pdf_ui_egui::AddPdfApp;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_ui_egui::PdfCraftApp;
 
-fn harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
+fn harness(setup: impl FnOnce(&mut AddPdfApp) + 'static) -> Harness<'static, AddPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -22,12 +22,12 @@ fn harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, P
 #[test]
 fn home_community_card_closes_for_this_run() {
     let mut h = harness(|_| {});
-    h.get_by_role_and_label(egui::accesskit::Role::Group, "Join the ArtCraft community");
-    h.get_by_role_and_label(egui::accesskit::Role::Group, "Join the ArtCraft community").get_by_label("Close").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Group, "Help and feedback");
+    h.get_by_role_and_label(egui::accesskit::Role::Group, "Help and feedback").get_by_label("Close").click();
     h.run_steps(2);
     assert!(h.state().community_card_closed);
-    assert!(h.query_by_label("Join the ArtCraft community").is_none());
-    assert!(h.query_by_label("Join our Discord").is_none());
+    assert!(h.query_by_label("Help and feedback").is_none());
+    assert!(h.query_by_label("Report a problem").is_none());
     // Not remembered: a fresh app shows the card again.
     assert!(!crate::control::new_app().community_card_closed);
 }
@@ -40,7 +40,7 @@ fn home_community_card_closes_for_this_run() {
 /// fixed number of frames is a guess at how long that takes: it was too few after the 0.5.0
 /// contributors refresh (78 names instead of 5) on some machines, the click on Table landed where
 /// the button had been, and the table never opened (#671).
-fn settled<'a>(h: &'a mut Harness<'static, PdfCraftApp>, label: &'a str) -> egui_kittest::Node<'a> {
+fn settled<'a>(h: &'a mut Harness<'static, AddPdfApp>, label: &'a str) -> egui_kittest::Node<'a> {
     let mut last = None;
     for _ in 0..60 {
         h.run_steps(1);

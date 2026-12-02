@@ -1,12 +1,12 @@
 //! The smallest window (#1913): at `MIN_WINDOW_SIZE` the mode bar keeps the menus, the modes and
 //! the command search reachable and inside the window, instead of hiding them under each other.
 
+use add_pdf_ui_egui::{AddPdfApp, MIN_WINDOW_SIZE};
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_ui_egui::{MIN_WINDOW_SIZE, PdfCraftApp};
 
-fn harness(size: egui::Vec2) -> Harness<'static, PdfCraftApp> {
+fn harness(size: egui::Vec2) -> Harness<'static, AddPdfApp> {
     let mut h = Harness::builder().with_size(size).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -70,12 +70,12 @@ fn fixture(n: usize) -> Vec<u8> {
 }
 
 fn protected(user: &str, owner: &str, permissions: i32) -> Vec<u8> {
-    protected_with(pdfcraft_cos::Algorithm::Aes256, user, owner, permissions)
+    protected_with(add_pdf_cos::Algorithm::Aes256, user, owner, permissions)
 }
 
-fn protected_with(algorithm: pdfcraft_cos::Algorithm, user: &str, owner: &str, permissions: i32) -> Vec<u8> {
-    let mut doc = pdfcraft_cos::Document::open(std::sync::Arc::new(fixture(2))).unwrap();
-    doc.set_encryption(&pdfcraft_cos::NewEncryption {
+fn protected_with(algorithm: add_pdf_cos::Algorithm, user: &str, owner: &str, permissions: i32) -> Vec<u8> {
+    let mut doc = add_pdf_cos::Document::open(std::sync::Arc::new(fixture(2))).unwrap();
+    doc.set_encryption(&add_pdf_cos::NewEncryption {
         algorithm,
         user_password: user,
         owner_password: owner,
@@ -84,7 +84,7 @@ fn protected_with(algorithm: pdfcraft_cos::Algorithm, user: &str, owner: &str, p
         seed: [4; 32],
     })
     .unwrap();
-    pdfcraft_cos::write_full(&doc, &Default::default()).unwrap()
+    add_pdf_cos::write_full(&doc, &Default::default()).unwrap()
 }
 
 #[test]

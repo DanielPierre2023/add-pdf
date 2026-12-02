@@ -1,3 +1,4 @@
+use add_pdf_engine::CommentOutline as O;
 use craft::behavior::kurbo::{BezPath, Point, Rect as DocRect, Shape as _};
 use craft::behavior::{Input, Sense};
 use craft::pages::ui::PageBody;
@@ -10,7 +11,6 @@ use craft::ui::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Rol
 use craft::ui::primitives::{Draw, PaintShape, StrokeWidth, TextRun};
 use craft::ui::style::{ComponentStyle, DataColor, Metrics, StyleColor, StyleCx};
 use egui::{Color32, Pos2, Rect, Response, Vec2, vec2};
-use pdfcraft_engine::CommentOutline as O;
 
 use super::bridge::{self, PageMap};
 use super::state::Settling;

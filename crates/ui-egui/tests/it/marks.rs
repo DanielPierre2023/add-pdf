@@ -2,6 +2,8 @@
 
 use crate::support;
 use crate::support::AppHarness as _;
+use add_pdf_engine::MarkKind;
+use add_pdf_ui_egui::AddPdfApp;
 use craft::host::ManualJobs;
 use craft::pages::ui::PageRangeOptions;
 use craft::pages::{PageRange, PageScope, Subset};
@@ -9,8 +11,6 @@ use craft::ui::dialog::{DialogId, dialog_id};
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use pdfcraft_engine::MarkKind;
-use pdfcraft_ui_egui::PdfCraftApp;
 use serde_json::json;
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
@@ -53,13 +53,13 @@ impl egui_kittest::TestRenderer for Uploads {
 
 /// The app in a harness whose background jobs wait until the test releases them.
 struct Rig {
-    h: Harness<'static, PdfCraftApp>,
+    h: Harness<'static, AddPdfApp>,
     jobs: Arc<ManualJobs>,
     uploads: Uploads,
 }
 
 impl Deref for Rig {
-    type Target = Harness<'static, PdfCraftApp>;
+    type Target = Harness<'static, AddPdfApp>;
     fn deref(&self) -> &Self::Target {
         &self.h
     }
@@ -202,8 +202,8 @@ fn header_and_footer_dialog_draws_in_the_chosen_face() {
     h.steps(4);
     assert_eq!(marks(&h), [MarkKind::HeaderFooter]);
     let s = h.state();
-    let doc = pdfcraft_cos::Document::open(s.session.get(s.views[0].id).unwrap().bytes.clone()).unwrap();
-    let page = &pdfcraft_model::pages(&doc)[0];
+    let doc = add_pdf_cos::Document::open(s.session.get(s.views[0].id).unwrap().bytes.clone()).unwrap();
+    let page = &add_pdf_model::pages(&doc)[0];
     let res = doc.resolve(page.dict.get(b"Resources").unwrap());
     let fonts = doc.resolve(res.as_dict().unwrap().get(b"Font").unwrap()).as_dict().cloned().unwrap();
     let face = doc.resolve(fonts.get(b"PCTimes").expect("Times is added")).as_dict().cloned().unwrap();
@@ -294,7 +294,7 @@ fn the_background_dialog_offers_to_replace_a_white_backdrop_and_warns_about_scan
         let s = h.state();
         s.session.get(s.views[0].id).unwrap().page_backdrop(page)
     };
-    assert_eq!(backdrop(&h, 0), Some(pdfcraft_engine::Backdrop::Fill));
+    assert_eq!(backdrop(&h, 0), Some(add_pdf_engine::Backdrop::Fill));
     h.execute("edit.background");
     h.steps(3);
     h.get_by_label("A picture covers page 2 (a scan?), so the background won't show there.");
@@ -305,7 +305,7 @@ fn the_background_dialog_offers_to_replace_a_white_backdrop_and_warns_about_scan
     assert_eq!(fields(&h, MarkKind::Background).bool("replace_backdrop"), Some(false));
     h.get_by_label("OK").click();
     h.steps(3);
-    assert_eq!(backdrop(&h, 0), Some(pdfcraft_engine::Backdrop::Fill));
+    assert_eq!(backdrop(&h, 0), Some(add_pdf_engine::Backdrop::Fill));
     assert!(h.execute("edit.undo"));
     h.steps(2);
     // Reopened, the choice starts on again; ticked, the backdrop is replaced and the scan is
@@ -317,7 +317,7 @@ fn the_background_dialog_offers_to_replace_a_white_backdrop_and_warns_about_scan
     h.get_by_label("OK").click();
     h.steps(3);
     assert_eq!(backdrop(&h, 0), None);
-    assert_eq!(backdrop(&h, 1), Some(pdfcraft_engine::Backdrop::Image));
+    assert_eq!(backdrop(&h, 1), Some(add_pdf_engine::Backdrop::Image));
     // Nothing left to replace: the offer is gone, and Update keeps the backdrop replaced.
     h.execute("edit.background.update");
     h.steps(3);

@@ -4,7 +4,7 @@ use super::state::{OpenOutcome, OpenRequest, PendingRemoteLink};
 #[cfg(not(target_arch = "wasm32"))]
 use super::{APP_INFO, PendingDestination, PendingOpen, UPDATE_APP, open_worker, recovery};
 use super::{
-    CommentClip, DocId, DocView, PdfCraftApp, PrintDraft, PropsTab, RedactPrefs, RedactSearchDraft, Session, a11y_ui, actions_ui, canvas, chrome,
+    AddPdfApp, CommentClip, DocId, DocView, PrintDraft, PropsTab, RedactPrefs, RedactSearchDraft, Session, a11y_ui, actions_ui, canvas, chrome,
     combine_ui, comments, content_ui, dialogs, edit_text_ui, export_ui, fill_sign, i18n, measure_ui, object_ui, ocr_ui, ocr_verify, panes, persist,
     prepare, print_paper, print_ui, rename_ui, scan_clean_ui, scroll_speed, side_panels, sign_ui, stamps_ui, ui_scale, workflows,
 };
@@ -48,7 +48,7 @@ pub(crate) use prefs::{MAX_AUTHOR_CHARS, date_text_for_pdf};
 #[cfg(not(target_arch = "wasm32"))]
 pub type UpdateSource = craft::update::updater::CheckSource;
 
-/// The services [`PdfCraftApp::with_host`] builds the app over: the real ones from
+/// The services [`AddPdfApp::with_host`] builds the app over: the real ones from
 /// [`AppServices::system`], or a test's (`Wake::none()`, an inline watch).
 pub struct AppServices {
     wake: Wake,
@@ -75,7 +75,7 @@ impl AppServices {
     ) -> Self {
         #[cfg(not(target_arch = "wasm32"))]
         let updater = {
-            let updater = craft::update::updater::Updater::new(&UPDATE_APP, pdfcraft_engine::build_info::version().to_string());
+            let updater = craft::update::updater::Updater::new(&UPDATE_APP, add_pdf_engine::build_info::version().to_string());
             match update_source {
                 Some(source) => updater.with_source(source),
                 None => updater,
@@ -129,7 +129,7 @@ fn queue<K: Clone + Eq + Hash + Send + 'static, R: Send + 'static>(host: &Host, 
     JobQueue::new(host.jobs_shared().clone(), wake.clone(), QueueOptions { name, ..QueueOptions::default() })
 }
 
-impl PdfCraftApp {
+impl AddPdfApp {
     /// The window's title and, on the web, the page's, from the active document (#3640). Done in
     /// `logic` too, which also runs while the window or browser tab is hidden: a document opened
     /// then (a `?file=` download finishing) still names the page an embedding host reads.
@@ -143,7 +143,7 @@ impl PdfCraftApp {
         let mark = if dirty { " •" } else { "" };
         let titled = |name: Option<String>| {
             name.or_else(|| self.combine_showing().then(|| tl!("Combine files").to_owned()))
-                .map_or_else(|| "PdfCraft".to_owned(), |name| format!("{name}{mark} — PdfCraft"))
+                .map_or_else(|| "ADD PDF".to_owned(), |name| format!("{name}{mark} — ADD PDF"))
         };
         let title = titled(front.and_then(|i| crate::canvas::tab_label(self, i)));
         // The web page's title is what an embedding host reads to tell which file opened, so it
@@ -249,22 +249,22 @@ impl PdfCraftApp {
             // PLAN: assumed open_worker::queue(&Host, Wake) -> JobQueue<u64, ResultKind> (pdf-shell-w13).
             opens: open_worker::queue(&host, wake.clone()),
             #[cfg(not(target_arch = "wasm32"))]
-            named_destinations: queue(&host, &wake, "pdfcraft-destinations"),
+            named_destinations: queue(&host, &wake, "add-pdf-destinations"),
             #[cfg(not(target_arch = "wasm32"))]
             pending_destinations: Vec::new(),
-            pinned_jobs: queue(&host, &wake, "pdfcraft-pinned-folders"),
-            recent_check: persist::recent_check::RecentCheck::new(queue(&host, &wake, "pdfcraft-recent-check")),
-            text_copies: queue(&host, &wake, "pdfcraft-copy-text"),
-            reveal_jobs: queue(&host, &wake, "pdfcraft-reveal"),
-            ocr_runs: queue(&host, &wake, "pdfcraft-ocr"),
-            ocr_batches: queue(&host, &wake, "pdfcraft-ocr-files"),
-            verify_jobs: queue(&host, &wake, "pdfcraft-ocr-verify"),
-            action_jobs: queue(&host, &wake, "pdfcraft-actions"),
-            space_audit_jobs: queue(&host, &wake, "pdfcraft-space-audit"),
-            optimize_jobs: queue(&host, &wake, "pdfcraft-optimize"),
-            scan_cleans: queue(&host, &wake, "pdfcraft-scan-clean"),
-            export_jobs: queue(&host, &wake, "pdfcraft-export"),
-            font_scan: queue(&host, &wake, "pdfcraft-font-scan"),
+            pinned_jobs: queue(&host, &wake, "add-pdf-pinned-folders"),
+            recent_check: persist::recent_check::RecentCheck::new(queue(&host, &wake, "add-pdf-recent-check")),
+            text_copies: queue(&host, &wake, "add-pdf-copy-text"),
+            reveal_jobs: queue(&host, &wake, "add-pdf-reveal"),
+            ocr_runs: queue(&host, &wake, "add-pdf-ocr"),
+            ocr_batches: queue(&host, &wake, "add-pdf-ocr-files"),
+            verify_jobs: queue(&host, &wake, "add-pdf-ocr-verify"),
+            action_jobs: queue(&host, &wake, "add-pdf-actions"),
+            space_audit_jobs: queue(&host, &wake, "add-pdf-space-audit"),
+            optimize_jobs: queue(&host, &wake, "add-pdf-optimize"),
+            scan_cleans: queue(&host, &wake, "add-pdf-scan-clean"),
+            export_jobs: queue(&host, &wake, "add-pdf-export"),
+            font_scan: queue(&host, &wake, "add-pdf-font-scan"),
             print_tasks: print_ui::PrintTasks::new(host.jobs_shared().clone(), wake.clone()),
             host,
             host_date_language: None,
@@ -338,7 +338,7 @@ impl PdfCraftApp {
             fill_text_color: [0.0; 3],
             fill_text_border: 0.0,
             fill_text_border_color: None,
-            fill_text_border_shape: pdfcraft_engine::BorderShape::Rectangle,
+            fill_text_border_shape: add_pdf_engine::BorderShape::Rectangle,
             fill_text_default: fill_sign::TextBorder::NONE,
             #[cfg(not(target_arch = "wasm32"))]
             updater,
@@ -567,7 +567,7 @@ impl PdfCraftApp {
         root.sizes = Arc::clone(sizes);
         // Every parameter dialog lays out as a document dialog: inline captions, shaded groups, buttons across the foot.
         root.values.set(craft::ui::patterns::form_dialogs::DialogLayout(craft::ui::patterns::form_dialogs::ParamLayout::Document));
-        // PdfCraft's looks, opt-in over the framework's defaults: the filled dropdown triangle, shrinking document
+        // ADD PDF's looks, opt-in over the framework's defaults: the filled dropdown triangle, shrinking document
         // tabs with the modified dot, quiet (ghost) Cancel and Don't Save, the theme's page insets and the note
         // pop-up's flat Reply button.
         root.values
@@ -657,12 +657,12 @@ impl PdfCraftApp {
 
     /// Pin a tool group to Home. Returns true if newly pinned.
     pub fn pin_tool(&mut self, id: &str) -> bool {
-        if pdfcraft_engine::catalog::group(id).is_none() {
+        if add_pdf_engine::catalog::group(id).is_none() {
             return false;
         }
         if !self.is_tool_pinned(id) {
             self.pinned_tools.push(id.to_string());
-            if let Some(g) = pdfcraft_engine::catalog::group(id) {
+            if let Some(g) = add_pdf_engine::catalog::group(id) {
                 self.notify_fmt("Pinned {tool} to Home", &[("tool", tl!(g.label))]);
             }
             return true;
@@ -674,7 +674,7 @@ impl PdfCraftApp {
     pub fn unpin_tool(&mut self, id: &str) {
         if let Some(pos) = self.pinned_tools.iter().position(|t| t == id) {
             self.pinned_tools.remove(pos);
-            if let Some(g) = pdfcraft_engine::catalog::group(id) {
+            if let Some(g) = add_pdf_engine::catalog::group(id) {
                 self.notify_fmt("Unpinned {tool} from Home", &[("tool", tl!(g.label))]);
             }
         }
@@ -691,7 +691,7 @@ impl PdfCraftApp {
     }
 }
 
-impl eframe::App for PdfCraftApp {
+impl eframe::App for AddPdfApp {
     /// The runtime's fired commands and this frame's root values, before egui reads the input.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.prepare_raw_input(ctx, raw);
@@ -738,7 +738,7 @@ impl eframe::App for PdfCraftApp {
     }
 }
 
-impl PdfCraftApp {
+impl AddPdfApp {
     fn logic_unguarded(&mut self, ctx: &egui::Context) {
         #[cfg(test)]
         self.injected_panic(crate::frame_guard::FramePart::Logic);
@@ -750,7 +750,7 @@ impl PdfCraftApp {
         self.apply_status_captions(lang);
         // Form date fields name months in the date language (Preferences ▸ Date format), which
         // follows the interface language until one is picked (#5303).
-        pdfcraft_engine::dates::use_form_date_language(self.session.date_language().unwrap_or(lang.code()));
+        add_pdf_engine::dates::use_form_date_language(self.session.date_language().unwrap_or(lang.code()));
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.poll_pending_opens(ctx);
@@ -768,7 +768,7 @@ impl PdfCraftApp {
         // The picks first: a file the user picked opens ahead of a startup file that arrived with it, which then waits
         // for that open and goes to a background tab.
         self.process_picks(ctx);
-        // PLAN: assumed PdfCraftApp::open_intake(&mut self, &egui::Context), which opens what the intake holds (pdf-shell-w13).
+        // PLAN: assumed AddPdfApp::open_intake(&mut self, &egui::Context), which opens what the intake holds (pdf-shell-w13).
         self.open_intake(ctx);
         self.present_portfolios(ctx);
         if let Some((_, id)) = self.active_ids() {
@@ -854,7 +854,7 @@ impl PdfCraftApp {
         // The accessible window takes the same name, so a screen reader (AT-SPI on Linux, UIA on
         // Windows) can tell it apart (#4614). egui builds the root node afresh every pass.
         ctx.accesskit_node_builder(egui::accesskit_root_id(), |root| root.set_label(self.window_title.as_str()));
-        // PLAN: assumed chrome::shell(&mut PdfCraftApp, &mut egui::Ui), the AppShell pass: menu bar, tab strip, mode bar, window edges and captions (pdf-chrome-w10).
+        // PLAN: assumed chrome::shell(&mut AddPdfApp, &mut egui::Ui), the AppShell pass: menu bar, tab strip, mode bar, window edges and captions (pdf-chrome-w10).
         // The shell's body is the dock, whose document panel draws the page area or what takes its place
         // (`side_panels::document_view`).
         chrome::shell(self, ui);

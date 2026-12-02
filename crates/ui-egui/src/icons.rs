@@ -110,19 +110,19 @@ const ICONS: &[(&str, &[u8])] = &[
 
 /// The app's set, registered beside the catalogue by [`register`]. Its documents are drawn as drawn: they carry
 /// Lucide's own stroke width.
-pub(crate) static PDFCRAFT: AppIcons = AppIcons::new("pdfcraft", None, ICONS);
+pub(crate) static ADD_PDF: AppIcons = AppIcons::new("add-pdf", None, ICONS);
 
 /// Makes the app's icons known to every icon lookup; runs before the first pass.
 pub(crate) fn register() {
-    register_app_icons(&PDFCRAFT);
+    register_app_icons(&ADD_PDF);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use add_pdf_engine::{catalog, commands, links};
     use craft::behavior::IconId;
     use craft::ui::primitives::{has_icon, icon_names};
-    use pdfcraft_engine::{catalog, commands, links};
 
     /// Every icon string the engine carries: groups, items, commands and links.
     fn engine_icons() -> Vec<(String, &'static str)> {
@@ -168,7 +168,7 @@ mod tests {
     #[test]
     fn the_app_set_never_shadows_a_catalogue_icon() {
         let catalogue = icon_names();
-        let shadowing: Vec<&str> = PDFCRAFT.icons.iter().map(|(name, _)| *name).filter(|name| catalogue.contains(name)).collect();
+        let shadowing: Vec<&str> = ADD_PDF.icons.iter().map(|(name, _)| *name).filter(|name| catalogue.contains(name)).collect();
         assert!(shadowing.is_empty(), "the catalogue already has {shadowing:?}");
     }
 }

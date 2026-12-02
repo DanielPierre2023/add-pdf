@@ -1,11 +1,11 @@
 //! Set-layer-visibility actions (`SetOCGState`) on links and push buttons show and hide layers,
 //! as the Layers panel does.
 
+use add_pdf_ui_egui::AddPdfApp;
 use egui::Pos2;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_ui_egui::PdfCraftApp;
 
 /// One page with layers Red (on) and Green (off), a radio-button group, each drawing a band;
 /// a "show-red" push button turns Red on and a link toggles Green.
@@ -41,11 +41,11 @@ fn fixture_with(order: &str) -> Vec<u8> {
     out
 }
 
-fn harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
+fn harness(setup: impl FnOnce(&mut AddPdfApp) + 'static) -> Harness<'static, AddPdfApp> {
     harness_with(fixture(), setup)
 }
 
-fn harness_with(pdf: Vec<u8>, setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
+fn harness_with(pdf: Vec<u8>, setup: impl FnOnce(&mut AddPdfApp) + 'static) -> Harness<'static, AddPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -62,13 +62,13 @@ fn harness_with(pdf: Vec<u8>, setup: impl FnOnce(&mut PdfCraftApp) + 'static) ->
 }
 
 /// The screen position of a point given in PDF user space (y up) on the 300 × 400 page.
-fn at(h: &Harness<'static, PdfCraftApp>, x: f32, y: f32) -> Pos2 {
+fn at(h: &Harness<'static, AddPdfApp>, x: f32, y: f32) -> Pos2 {
     let r = h.state().views[0].page_screen_rect(0).unwrap();
     let k = r.width() / 300.0;
     r.min + egui::vec2(x * k, (400.0 - y) * k)
 }
 
-fn click(h: &mut Harness<'static, PdfCraftApp>, p: Pos2) {
+fn click(h: &mut Harness<'static, AddPdfApp>, p: Pos2) {
     h.hover_at(p);
     h.run_steps(1);
     h.drag_at(p);
@@ -78,7 +78,7 @@ fn click(h: &mut Harness<'static, PdfCraftApp>, p: Pos2) {
 }
 
 /// Whether Red and Green are shown.
-fn shown(h: &Harness<'static, PdfCraftApp>) -> Vec<(String, bool)> {
+fn shown(h: &Harness<'static, AddPdfApp>) -> Vec<(String, bool)> {
     let s = h.state();
     s.session.get(s.views[0].id).unwrap().info.layers.iter().map(|l| (l.name.clone(), l.visible)).collect()
 }

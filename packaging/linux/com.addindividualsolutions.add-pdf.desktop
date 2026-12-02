@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=ADD PDF
+GenericName=PDF Editor
+Comment=Read, organize, combine, split and secure PDFs
+Exec=add-pdf %U
+TryExec=add-pdf
+Icon=com.addindividualsolutions.add-pdf
+Terminal=false
+StartupNotify=true
+StartupWMClass=com.addindividualsolutions.add-pdf
+Categories=Office;Viewer;
+Keywords=pdf;viewer;editor;annotate;sign;forms;merge;split;
+MimeType=application/pdf;

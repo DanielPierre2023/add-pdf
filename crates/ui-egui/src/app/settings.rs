@@ -2,7 +2,7 @@
 //! `app.ron`, and the portable data folder.
 //!
 //! Every section is tolerant by construction (`#[serde(default)]`, each value optional); the
-//! clamps and refusals a value needs live in `PdfCraftApp::apply_settings`, so a hostile
+//! clamps and refusals a value needs live in `AddPdfApp::apply_settings`, so a hostile
 //! `config.toml` and a hostile legacy file reach the same code.
 
 use craft::settings::{LegacyFile, SectionError, Settings};
@@ -114,7 +114,7 @@ impl Behavior {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct View {
-    pub reading_colors: Option<pdfcraft_render::ReadingColors>,
+    pub reading_colors: Option<add_pdf_render::ReadingColors>,
     /// Absent follows the system: TOML has no null.
     pub ui_scale: Option<f64>,
     pub date_format: Option<String>,
@@ -220,10 +220,10 @@ impl Session {
     pub const KEY: &'static str = "session";
 }
 
-/// Everything PdfCraft keeps for the user.
+/// Everything ADD PDF keeps for the user.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct PdfCraftSettings {
+pub struct AddPdfSettings {
     pub layout: Layout,
     pub print: Print,
     pub behavior: Behavior,
@@ -236,16 +236,16 @@ pub struct PdfCraftSettings {
     pub session: Session,
 }
 
-impl Settings for PdfCraftSettings {
-    const APP_ID: &'static str = "pdfcraft";
-    const FOLDER_NAME: &'static str = "PdfCraft";
+impl Settings for AddPdfSettings {
+    const APP_ID: &'static str = "add-pdf";
+    const FOLDER_NAME: &'static str = "ADD PDF";
     const SCHEMA_VERSION: u32 = 1;
-    const PORTABLE_MARKERS: &'static [&'static str] = &["portable.txt", "PdfCraft.portable"];
-    const PORTABLE_DIR: &'static str = "PdfCraftData";
+    const PORTABLE_MARKERS: &'static [&'static str] = &["portable.txt", "ADD PDF.portable"];
+    const PORTABLE_DIR: &'static str = "AddPdfData";
 }
 
 /// The settings store the app reads its preferences from and writes them to.
-pub type Store = craft::settings::SettingsStore<PdfCraftSettings>;
+pub type Store = craft::settings::SettingsStore<AddPdfSettings>;
 
 /// How the data folder was chosen (portable marker, environment, platform folder). Resolved once:
 /// it is a fact of how the app was installed, and the settings store opens at the same folder.
@@ -255,8 +255,8 @@ pub fn resolution() -> &'static craft::settings::Resolved {
     use craft::settings::paths::{self, Portable, Probe};
     static RESOLVED: std::sync::OnceLock<craft::settings::Resolved> = std::sync::OnceLock::new();
     RESOLVED.get_or_init(|| {
-        let portable = Portable { markers: PdfCraftSettings::PORTABLE_MARKERS, dir: PdfCraftSettings::PORTABLE_DIR };
-        paths::resolve_named(PdfCraftSettings::APP_ID, PdfCraftSettings::FOLDER_NAME, &portable, &craft::settings::Location::Auto, &Probe::default())
+        let portable = Portable { markers: AddPdfSettings::PORTABLE_MARKERS, dir: AddPdfSettings::PORTABLE_DIR };
+        paths::resolve_named(AddPdfSettings::APP_ID, AddPdfSettings::FOLDER_NAME, &portable, &craft::settings::Location::Auto, &Probe::default())
     })
 }
 
@@ -286,7 +286,7 @@ pub fn open() -> Store {
         craft::settings::OpenOptions::new(location).legacy(legacy_files())
     };
     #[cfg(target_arch = "wasm32")]
-    let options = craft::settings::OpenOptions::new(craft::settings::Location::Dir(PathBuf::from(PdfCraftSettings::APP_ID)))
+    let options = craft::settings::OpenOptions::new(craft::settings::Location::Dir(PathBuf::from(AddPdfSettings::APP_ID)))
         .files(std::sync::Arc::new(craft::settings::LocalStorageFiles::new(4 << 20)));
     Store::open_with(options).0
 }
@@ -308,9 +308,9 @@ fn legacy_folders() -> Vec<PathBuf> {
                 .filter(|d| !d.is_empty())
                 .map(PathBuf::from)
                 .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")));
-            folders.extend(config.map(|c| c.join("pdfcraft")));
+            folders.extend(config.map(|c| c.join("add-pdf")));
         }
-        folders.extend(eframe::storage_dir("PdfCraft"));
+        folders.extend(eframe::storage_dir("ADD PDF"));
         folders.extend(eframe::storage_dir("PrintCraft"));
         folders
     }
@@ -321,29 +321,29 @@ fn legacy_folders() -> Vec<PathBuf> {
 }
 
 /// The old files to import on first run; none on the web, which has no `app.ron`.
-pub fn legacy_files() -> Vec<LegacyFile<PdfCraftSettings>> {
+pub fn legacy_files() -> Vec<LegacyFile<AddPdfSettings>> {
     legacy_files_in(&legacy_folders())
 }
 
-/// The `app.ron` of each folder, a PdfCraft entry then a PrintCraft entry, in folder order.
-pub fn legacy_files_in(folders: &[PathBuf]) -> Vec<LegacyFile<PdfCraftSettings>> {
+/// The `app.ron` of each folder, an ADD PDF entry then a PrintCraft entry, in folder order.
+pub fn legacy_files_in(folders: &[PathBuf]) -> Vec<LegacyFile<AddPdfSettings>> {
     folders
         .iter()
         .flat_map(|folder| {
             let path = folder.join("app.ron");
-            [LegacyFile { path: path.clone(), parse: parse_app_ron_pdfcraft }, LegacyFile { path, parse: parse_app_ron_printcraft }]
+            [LegacyFile { path: path.clone(), parse: parse_app_ron_add_pdf }, LegacyFile { path, parse: parse_app_ron_printcraft }]
         })
         .collect()
 }
 
-type Parsed = Result<(PdfCraftSettings, Vec<SectionError>), String>;
+type Parsed = Result<(AddPdfSettings, Vec<SectionError>), String>;
 
-/// An `app.ron` written by PdfCraft: the JSON string under `pdfcraft`.
-fn parse_app_ron_pdfcraft(bytes: &[u8]) -> Parsed {
-    parse_app_ron(bytes, "pdfcraft")
+/// An `app.ron` written by ADD PDF: the JSON string under `add-pdf`.
+fn parse_app_ron_add_pdf(bytes: &[u8]) -> Parsed {
+    parse_app_ron(bytes, "add-pdf")
 }
 
-/// An `app.ron` written by PrintCraft, PdfCraft's former name: the JSON string under `printcraft`.
+/// An `app.ron` written by PrintCraft, ADD PDF's former name: the JSON string under `printcraft`.
 fn parse_app_ron_printcraft(bytes: &[u8]) -> Parsed {
     parse_app_ron(bytes, "printcraft")
 }
@@ -493,17 +493,17 @@ fn legacy_sign_graphic(v: &Value) -> Option<crate::sign_ui::SignGraphic> {
 
 /// The last release's settings JSON as typed settings. Values that fail to read stay at their
 /// default and are listed; the text itself failing to parse gives the defaults and one entry.
-pub fn import_json(text: &str) -> (PdfCraftSettings, Vec<SectionError>) {
+pub fn import_json(text: &str) -> (AddPdfSettings, Vec<SectionError>) {
     let mut errors = Vec::new();
     let root = match serde_json::from_str::<Value>(text) {
         Ok(Value::Object(map)) => map,
         Ok(_) => {
             errors.push(SectionError { section: String::new(), message: "expected an object".to_string() });
-            return (PdfCraftSettings::default(), errors);
+            return (AddPdfSettings::default(), errors);
         }
         Err(e) => {
             errors.push(SectionError { section: String::new(), message: e.to_string() });
-            return (PdfCraftSettings::default(), errors);
+            return (AddPdfSettings::default(), errors);
         }
     };
 
@@ -672,7 +672,7 @@ pub fn import_json(text: &str) -> (PdfCraftSettings, Vec<SectionError>) {
 
     let session = Session { last_session: root.get("last_session").and_then(session_text) };
 
-    (PdfCraftSettings { layout, print, behavior, view, comment, signature, dock, recent, hotbar, session }, errors)
+    (AddPdfSettings { layout, print, behavior, view, comment, signature, dock, recent, hotbar, session }, errors)
 }
 
 /// A saved session as the JSON text of the current [`craft::platform::session::Session`]. The last

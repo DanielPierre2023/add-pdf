@@ -5,6 +5,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use add_pdf_engine::{Edit, MarkFile, NewAnnotation, Shape, StampGroup, StampKind, Style};
 use craft::behavior::{CancelReason, Cursor, CursorIcon, DisplayOrder, ItemSource, Selection, SelectionChange};
 use craft::host::{PickRequest, Picked};
 use craft::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
@@ -18,13 +19,12 @@ use craft::ui::primitives::Draw;
 use craft::ui::sections::Section;
 use craft::ui::text::TextField;
 use egui::Pos2;
-use pdfcraft_engine::{Edit, MarkFile, NewAnnotation, Shape, StampGroup, StampKind, Style};
 use serde::{Deserialize, Serialize};
 
 // PLAN: assumed `PageMap::to_user(&self, page: usize, at: Point) -> [f64; 2]` and `crate::comments::PageMap<'a>` (pdf-comments-w7, A-1)
 use crate::comments::PageMap;
 
-use crate::{PdfCraftApp, QuickTool};
+use crate::{AddPdfApp, QuickTool};
 
 /// Stamp files larger than this aren't kept in the library (it lives in the app's settings).
 pub const MAX_STAMP_BYTES: usize = 4 << 20;
@@ -226,7 +226,7 @@ fn create_params(file: &str, categories: &[String]) -> Vec<Param> {
         Param::new(DYNAMIC, tl!("Add a line filled in when the stamp is placed"), ParamKind::bool(false)),
         Param::custom(LINE, tl!("Line"), |ui, fields, _| {
             let mut value = fields.text(LINE).unwrap_or_default().to_owned();
-            let shown = TextField::new(tl!("Line"), Bind::bound(&mut value)).limit(pdfcraft_engine::MAX_STAMP_LINE).show(ui);
+            let shown = TextField::new(tl!("Line"), Bind::bound(&mut value)).limit(add_pdf_engine::MAX_STAMP_LINE).show(ui);
             fields.set(LINE, value);
             shown.response
         })
@@ -289,7 +289,7 @@ impl DisplayOrder<PaletteKey> for PaletteRows {
 impl ItemSource<PaletteKey> for PaletteRows {}
 
 /// The Custom stamps section of the stamps palette.
-pub(crate) fn palette_section(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+pub(crate) fn palette_section(app: &mut AddPdfApp, ui: &mut egui::Ui) {
     let rows = PaletteRows::of(&app.custom_stamps);
     let mut selection = match app.quick_tool {
         QuickTool::CustomStamp(i) => Selection::single(PaletteKey::Stamp(i)),
@@ -339,7 +339,7 @@ pub(crate) fn palette_section(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     }
 }
 
-impl PdfCraftApp {
+impl AddPdfApp {
     /// Create ▸ choose a PDF or an image for a new custom stamp.
     pub(crate) fn pick_stamp_file(&mut self) {
         let request = PickRequest::open("stamp")
